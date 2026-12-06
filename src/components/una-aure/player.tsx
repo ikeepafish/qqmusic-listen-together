@@ -647,7 +647,7 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
     sealedSongs,
   ]);
 
-  const showMiniBar = Boolean(current) && !onPlayerPage;
+  const showMiniBar = Boolean(current) && !onPlayerPage && baseRoute.kind !== "settings";
   const currentMarks = current ? marks[current.song.mid] : undefined;
   const notes = useMemo(() => {
     if (!current) return [];
@@ -676,7 +676,7 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
         ground={night ? palette.night : palette.day}
         night={night}
         veil={onPlayerPage ? "player" : "list"}
-        lotus={expired}
+        lotus={expired || baseRoute.kind === "settings"}
       />
 
       <div style={{ display: onPlayerPage ? "none" : "contents" }}>

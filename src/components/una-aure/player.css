@@ -124,3 +124,8 @@
 
 .ua-lyric-line:active { opacity: 0.55 !important; }
 .ua-lyric-line[data-picked] { background: var(--ua-glass); border-radius: 12px; }
+
+.ua-root input::placeholder,
+.ua-root textarea::placeholder {
+  color: var(--ua-faint);
+}

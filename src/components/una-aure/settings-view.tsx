@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { BackGlyph } from "../ui/back-glyph.tsx";
 import { DELETE_INK } from "../ui/colors.ts";
 import { PillPick } from "../ui/pill-pick.tsx";
-import { DROP_CLASS } from "../ui/water.ts";
+import { Sheet } from "../ui/sheet.tsx";
 import { getJson, postJson } from "../../lib/client/api.ts";
-import { formatTicketStamp, nowMs } from "../../lib/time.ts";
+import { nowMs } from "../../lib/time.ts";
 import { refreshHome, refreshLive, toast } from "./engine.ts";
-import { UA, UA_DROP, UA_GLASS, UA_NUMS, UA_PILL } from "./look.ts";
-import { SubTopBar } from "./views-library.tsx";
+import { UA, UA_GLASS, UA_NUMS, UA_PILL, UA_SHEET_GROUND, UA_SHEET_TONE } from "./look.ts";
+import { NightKey, RIGHT_KEYS_NUDGE, TOP_KEYS_TOP } from "./top-keys.tsx";
 
 type ListenModelKind = "gemini" | "openai";
 
@@ -33,44 +34,113 @@ type SettingsSnapshot = {
   };
 };
 
-const CARD: CSSProperties = {
-  ...UA_GLASS,
-  borderRadius: 18,
-  padding: "16px 18px",
-  display: "flex",
-  flexDirection: "column",
-  gap: 12,
+type ActiveSheet =
+  | null
+  | { kind: "rotate" }
+  | { kind: "model" }
+  | { kind: "name"; who: "user" | "ai" }
+  | { kind: "password" };
+
+const UA_SHEET = { tone: UA_SHEET_TONE, ground: UA_SHEET_GROUND, font: "var(--font-song)" } as const;
+
+const GROUP_LABEL: CSSProperties = {
+  margin: "26px 0 2px",
+  fontSize: 11,
+  letterSpacing: ".2em",
+  color: UA.tag,
+  paddingLeft: 1,
 };
 
-const INPUT_BOX: CSSProperties = {
-  height: 38,
-  borderRadius: 12,
-  background: "rgba(var(--ua-ink-rgb), .05)",
-  padding: "0 12px",
-  border: "0.5px solid rgba(var(--ua-ink-rgb), .14)",
+const ROW_BTN: CSSProperties = {
+  width: "100%",
+  height: 54,
+  border: 0,
+  background: "none",
+  padding: 0,
+  display: "flex",
+  alignItems: "center",
+  gap: 16,
+  color: UA.ink,
+  cursor: "pointer",
+  textAlign: "left",
+  fontFamily: "inherit",
+};
+
+const WENKAI_NOTE: CSSProperties = {
+  margin: "-6px 0 0 34px",
+  fontFamily: "var(--font-wenkai)",
+  fontSize: 11,
+  lineHeight: 1.6,
+  color: UA.soft,
+};
+
+const COPY_BTN: CSSProperties = {
+  flex: "none",
+  alignSelf: "center",
+  height: 30,
+  padding: "0 14px",
+  borderRadius: 999,
+  border: 0,
+  ...UA_GLASS,
+  fontFamily: "inherit",
+  fontSize: 12.5,
+  color: UA.ink,
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+};
+
+const SHEET_INPUT: CSSProperties = {
+  height: 44,
+  borderRadius: 22,
+  border: 0,
+  boxSizing: "border-box",
+  padding: "0 18px",
+  ...UA_GLASS,
   fontFamily: "var(--font-song)",
   fontSize: 16,
-  zoom: 0.875,
   color: UA.ink,
   caretColor: UA.ink,
   outline: "none",
   width: "100%",
-  boxSizing: "border-box",
 };
 
-const SECTION_TITLE: CSSProperties = {
-  fontSize: 13.5,
-  fontWeight: 600,
-  color: UA.ink,
-  letterSpacing: ".02em",
-};
+function RowIcon({ children, top = 0 }: { children: ReactNode; top?: number }) {
+  return (
+    <svg
+      style={{ flex: "none", marginTop: top, transform: "translateY(-1.5px)" }}
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
 
-const LABEL: CSSProperties = {
-  fontSize: 12,
-  color: UA.soft,
-  marginBottom: 4,
-  display: "block",
-};
+function RowChevron() {
+  return (
+    <svg
+      style={{ flex: "none" }}
+      width={14}
+      height={14}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={UA.tag}
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 6l6 6-6 6" />
+    </svg>
+  );
+}
 
 async function copyText(value: string): Promise<boolean> {
   try {
@@ -83,44 +153,41 @@ async function copyText(value: string): Promise<boolean> {
 
 export function SettingsView({
   onBack,
-  onHome,
-  onOpenDebug,
   onImportFile,
   onLogout,
 }: {
   onBack: () => void;
-  onHome: () => void;
-  onOpenDebug: () => void;
+  onHome?: () => void;
+  onOpenDebug?: () => void;
   onImportFile: (file: File) => Promise<void>;
   onLogout: () => void;
 }) {
   const [data, setData] = useState<SettingsSnapshot | null>(null);
-  const [userName, setUserName] = useState("我");
-  const [aiName, setAiName] = useState("AI");
-  const [publicUrl, setPublicUrl] = useState("");
-  const [autoEar, setAutoEar] = useState(false);
+  const [sheet, setSheet] = useState<ActiveSheet>(null);
+  const [saving, setSaving] = useState(false);
 
+  // Freshly rotated secrets held in memory for one-click copy
+  const [freshPath, setFreshPath] = useState<string | null>(null);
+  const [freshBearer, setFreshBearer] = useState<string | null>(null);
+
+  // Sheet form states
+  const [draftName, setDraftName] = useState("");
+  const [draftPublicUrl, setDraftPublicUrl] = useState("");
+  const [draftAutoEar, setDraftAutoEar] = useState(true);
   const [lmEnabled, setLmEnabled] = useState(false);
   const [lmKind, setLmKind] = useState<ListenModelKind>("gemini");
   const [lmBaseUrl, setLmBaseUrl] = useState("");
   const [lmModel, setLmModel] = useState("");
   const [lmApiKey, setLmApiKey] = useState("");
-  const [showLmKey, setShowLmKey] = useState(false);
-
-  const [freshBearer, setFreshBearer] = useState<string | null>(null);
-  const [freshPath, setFreshPath] = useState<string | null>(null);
-
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [showPass, setShowPass] = useState(false);
-  const [saving, setSaving] = useState("");
+  const [curPass, setCurPass] = useState("");
+  const [newPass, setNewPass] = useState("");
+  const [confirmPass, setConfirmPass] = useState("");
+  const [sheetError, setSheetError] = useState("");
 
   const applySnapshot = useCallback((s: SettingsSnapshot) => {
     setData(s);
-    setUserName(s.userName);
-    setAiName(s.aiName);
-    setPublicUrl(s.publicUrl);
-    setAutoEar(s.autoEar);
+    setDraftPublicUrl(s.publicUrl);
+    setDraftAutoEar(s.autoEar);
     setLmEnabled(s.listenModel.enabled);
     setLmKind(s.listenModel.kind);
     setLmBaseUrl(s.listenModel.baseUrl);
@@ -137,79 +204,139 @@ export function SettingsView({
     return () => window.clearTimeout(t);
   }, [load]);
 
-  const baseOrigin = (publicUrl.trim() || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/+$/, "");
+  const originText = (
+    data?.publicUrl?.trim() ||
+    (typeof window !== "undefined" && !/^https?:\/\/(127\.0\.0\.1|localhost)/i.test(window.location.origin)
+      ? window.location.origin
+      : "https://[你的域名]")
+  ).replace(/\/+$/, "");
 
-  async function saveProfile(e: FormEvent) {
-    e.preventDefault();
-    setSaving("profile");
-    const r = await postJson<{ ok: boolean; settings: SettingsSnapshot }>("/api/settings", {
-      action: "profile",
-      userName,
-      aiName,
-      publicUrl,
-      autoEar,
-    });
-    setSaving("");
-    if (r.ok && r.data?.settings) {
-      applySnapshot(r.data.settings);
-      void refreshLive();
-      void refreshHome();
-      toast("已保存基本设置");
-    } else {
-      toast(r.error?.message || "保存未完成");
+  const pathDisplay = `${originText}/mcp/${freshPath ?? (data?.mcpKeys.pathMask || "••••••••")}`;
+  const bearerDisplay = `Bearer ${freshBearer ?? (data?.mcpKeys.bearerMask || "••••••••")}`;
+
+  const qqValid = Boolean(data && data.qqExpires > nowMs());
+  const qqStatusText = !data ? "" : qqValid ? (data.qqAutoRenew ? "有效 · 自动续期" : "有效") : "未导入";
+  const modelStatusText = !data
+    ? ""
+    : data.listenModel.enabled && data.listenModel.model
+      ? data.listenModel.model
+      : "未配置";
+
+  async function handleCopy(kind: "path" | "bearer") {
+    if (kind === "path") {
+      if (!freshPath) {
+        toast("请先点「换一把新钥匙」生成后再复制");
+        return;
+      }
+      const ok = await copyText(`${originText}/mcp/${freshPath}`);
+      toast(ok ? "已复制连接地址" : "复制失败");
+      return;
     }
+    if (!freshBearer) {
+      toast("请先点「换一把新钥匙」生成后再复制");
+      return;
+    }
+    const ok = await copyText(`Bearer ${freshBearer}`);
+    toast(ok ? "已复制请求头钥匙" : "复制失败");
   }
 
-  async function saveListenModel(e: FormEvent, clearKey = false) {
-    e.preventDefault();
-    setSaving("lm");
-    const r = await postJson<{ ok: boolean; settings: SettingsSnapshot }>("/api/settings", {
-      action: "listen-model",
-      enabled: lmEnabled,
-      kind: lmKind,
-      baseUrl: lmBaseUrl,
-      model: lmModel,
-      ...(clearKey ? { clearKey: true } : lmApiKey.trim() ? { apiKey: lmApiKey.trim() } : {}),
-    });
-    setSaving("");
-    if (r.ok && r.data?.settings) {
-      setLmApiKey("");
-      applySnapshot(r.data.settings);
-      toast(clearKey ? "已清除模型密钥" : "已保存听歌模型");
-    } else {
-      toast(r.error?.message || "保存未完成");
-    }
-  }
-
-  async function handleRotateKey(kind: "bearer" | "path") {
-    setSaving(`key-${kind}`);
+  async function rotateKey(kind: "path" | "bearer") {
+    setSaving(true);
     const r = await postJson<{ ok: boolean; secret: string; settings: SettingsSnapshot }>("/api/settings", {
       action: "rotate-mcp-key",
       kind,
     });
-    setSaving("");
+    setSaving(false);
     if (r.ok && r.data) {
       applySnapshot(r.data.settings);
-      if (kind === "bearer") setFreshBearer(r.data.secret);
-      else setFreshPath(r.data.secret);
-      toast("已换新密钥，旧密钥已立即失效");
+      if (kind === "path") setFreshPath(r.data.secret);
+      else setFreshBearer(r.data.secret);
+      toast(kind === "path" ? "已换新连接地址，点复制即可" : "已换新请求头钥匙，点复制即可");
     } else {
-      toast(r.error?.message || "更换密钥失败");
+      toast(r.error?.message || "更换失败");
     }
   }
 
-  async function handleChangePassword(e: FormEvent) {
-    e.preventDefault();
-    if (!currentPassword || newPassword.length < 6) return;
-    setSaving("password");
-    const r = await postJson("/api/auth/password", { currentPassword, newPassword });
-    setSaving("");
-    if (r.ok) {
-      setCurrentPassword("");
-      setNewPassword("");
-      toast("密码已更新");
+  async function savePublicUrl() {
+    setSaving(true);
+    const r = await postJson<{ ok: boolean; settings: SettingsSnapshot }>("/api/settings", {
+      action: "profile",
+      publicUrl: draftPublicUrl,
+    });
+    setSaving(false);
+    if (r.ok && r.data?.settings) {
+      applySnapshot(r.data.settings);
+      toast("已保存域名");
+    }
+  }
+
+  async function saveName(who: "user" | "ai") {
+    const clean = draftName.trim();
+    if (!clean) return;
+    setSaving(true);
+    const r = await postJson<{ ok: boolean; settings: SettingsSnapshot }>("/api/settings", {
+      action: "profile",
+      ...(who === "user" ? { userName: clean } : { aiName: clean }),
+    });
+    setSaving(false);
+    if (r.ok && r.data?.settings) {
+      applySnapshot(r.data.settings);
+      void refreshLive();
+      void refreshHome();
+      setSheet(null);
+      toast("已保存");
+    }
+  }
+
+  async function saveModel(clearKey = false) {
+    setSaving(true);
+    const [r1, r2] = await Promise.all([
+      postJson<{ ok: boolean; settings: SettingsSnapshot }>("/api/settings", {
+        action: "listen-model",
+        enabled: lmEnabled,
+        kind: lmKind,
+        baseUrl: lmBaseUrl,
+        model: lmModel,
+        ...(clearKey ? { clearKey: true } : lmApiKey.trim() ? { apiKey: lmApiKey.trim() } : {}),
+      }),
+      postJson<{ ok: boolean; settings: SettingsSnapshot }>("/api/settings", {
+        action: "profile",
+        autoEar: draftAutoEar,
+      }),
+    ]);
+    setSaving(false);
+    const snap = r2.data?.settings ?? r1.data?.settings;
+    if (r1.ok && snap) {
+      setLmApiKey("");
+      applySnapshot(snap);
+      setSheet(null);
+      toast(clearKey ? "已清除密钥" : "已保存听歌模型");
     } else {
-      toast(r.error?.message || "密码更新失败");
+      setSheetError(r1.error?.message || "保存未完成");
+    }
+  }
+
+  async function savePassword() {
+    setSheetError("");
+    if (newPass.length < 8) {
+      setSheetError("新密码至少 8 位");
+      return;
+    }
+    if (newPass !== confirmPass) {
+      setSheetError("两次输入的新密码不一致");
+      return;
+    }
+    setSaving(true);
+    const r = await postJson("/api/auth/password", { currentPassword: curPass, newPassword: newPass });
+    setSaving(false);
+    if (r.ok) {
+      setCurPass("");
+      setNewPass("");
+      setConfirmPass("");
+      setSheet(null);
+      toast("密码已修改");
+    } else {
+      setSheetError(r.error?.message || "当前密码不正确");
     }
   }
 
@@ -218,392 +345,414 @@ export function SettingsView({
     onLogout();
   }
 
-  const qqValid = Boolean(data && data.qqExpires > nowMs());
-
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <SubTopBar title="Settings" sub="设置" onBack={onBack} onHome={onHome} />
-
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", ...UA_NUMS }}>
+      {/* Single-row top bar matching the design draft: ← | Settings (Alex Brush 40px) | NightKey */}
       <div
-        className="ua-scroll"
+        data-cp-group="off"
         style={{
-          padding: "4px 22px calc(116px + env(safe-area-inset-bottom))",
+          flex: "none",
+          height: 52,
+          padding: `${TOP_KEYS_TOP} 16px 4px`,
           display: "flex",
-          flexDirection: "column",
-          gap: 14,
-          ...UA_NUMS,
+          alignItems: "center",
+          justifyContent: "space-between",
         }}
       >
-        {/* 1. QQ Music Login Status */}
-        <section style={CARD}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-            <span style={SECTION_TITLE}>QQ 音乐登录态</span>
-            <span style={{ fontSize: 12, color: qqValid ? UA.ink : DELETE_INK }}>
-              {qqValid && data ? `有效 · 至 ${formatTicketStamp(data.qqExpires)}` : "未导入或已过期"}
-            </span>
-          </div>
-          <div style={{ fontSize: 11.5, lineHeight: 1.6, color: UA.soft }}>
-            {data?.qqAutoRenew
-              ? "已包含自动续期凭据，服务会在到期前自动续期。"
-              : "从浏览器登录 y.qq.com 后导出 Cookie JSON 导入；若包含刷新凭据会自动续期。"}
-          </div>
-          <div>
-            <label className="ua-water" style={{ cursor: "pointer" }}>
-              导入 Cookie JSON
-              <input
-                type="file"
-                accept=".json,.txt"
-                style={{ display: "none" }}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    void onImportFile(f).then(() => load());
-                  }
-                  e.target.value = "";
-                }}
-              />
-            </label>
-          </div>
-        </section>
+        <button
+          type="button"
+          aria-label="返回"
+          onClick={onBack}
+          className="ua-top-btn"
+          style={{ justifyContent: "flex-start", paddingLeft: 10, color: UA.ink }}
+        >
+          <BackGlyph level="second" />
+        </button>
+        <h1
+          style={{
+            margin: 0,
+            fontFamily: '"Alex Brush", cursive',
+            fontWeight: 400,
+            fontSize: 40,
+            lineHeight: "33px",
+            fontSynthesis: "none",
+            color: UA.ink,
+          }}
+        >
+          Settings
+        </h1>
+        <div style={{ marginRight: -RIGHT_KEYS_NUDGE }}>
+          <NightKey />
+        </div>
+      </div>
 
-        {/* 2. Display Names & Public URL */}
-        <form onSubmit={(e) => void saveProfile(e)} style={CARD}>
-          <div style={SECTION_TITLE}>显示名与偏好</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            <div>
-              <label htmlFor="ua-set-username" style={LABEL}>
-                我的显示名
-              </label>
-              <input
-                id="ua-set-username"
-                type="text"
-                maxLength={24}
-                value={userName}
-                onChange={(e) => setUserName(e.target.value)}
-                style={INPUT_BOX}
-              />
+      {/* Borderless list sections matching the design draft */}
+      <div className="ua-scroll" style={{ padding: "16px 26px calc(28px + env(safe-area-inset-bottom))" }}>
+        {/* Section 1: QQ Music */}
+        <p style={{ ...GROUP_LABEL, marginTop: 0 }}>QQ 音乐</p>
+        <label style={ROW_BTN}>
+          <RowIcon>
+            <circle cx="7" cy="17" r="3" />
+            <path d="M10 17V4l10-2v13" />
+            <circle cx="17" cy="15" r="3" />
+          </RowIcon>
+          <span style={{ flex: 1, fontSize: 15 }}>登录态</span>
+          {qqStatusText && <span style={{ fontSize: 12.5, color: UA.soft }}>{qqStatusText}</span>}
+          <RowChevron />
+          <input
+            type="file"
+            accept=".json,.txt"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void onImportFile(f).then(() => load());
+              e.target.value = "";
+            }}
+          />
+        </label>
+
+        {/* Section 2: Connect AI */}
+        <p style={GROUP_LABEL}>连接 AI</p>
+        <div style={{ padding: "12px 0", display: "flex", alignItems: "flex-start", gap: 16 }}>
+          <RowIcon top={2}>
+            <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+            <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+          </RowIcon>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 15, lineHeight: "22px" }}>连接地址</div>
+            <div
+              style={{
+                marginTop: 3,
+                fontFamily: "var(--font-latin)",
+                fontSize: 12.5,
+                color: UA.soft,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {pathDisplay}
             </div>
-            <div>
-              <label htmlFor="ua-set-ainame" style={LABEL}>
-                AI 的显示名
-              </label>
-              <input
-                id="ua-set-ainame"
-                type="text"
-                maxLength={24}
-                value={aiName}
-                onChange={(e) => setAiName(e.target.value)}
-                style={INPUT_BOX}
-              />
+            <div style={{ marginTop: 2, fontSize: 10.5, color: UA.tag }}>claude.ai、ChatGPT 填这个</div>
+          </div>
+          <button type="button" style={COPY_BTN} onClick={() => void handleCopy("path")}>
+            复制
+          </button>
+        </div>
+
+        <div style={{ padding: "12px 0", display: "flex", alignItems: "flex-start", gap: 16 }}>
+          <RowIcon top={2}>
+            <circle cx="8" cy="15" r="4" />
+            <path d="M11 12l9-9M17 6l3 3M15 8l2 2" />
+          </RowIcon>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 15, lineHeight: "22px" }}>请求头钥匙</div>
+            <div
+              style={{
+                marginTop: 3,
+                fontFamily: "var(--font-latin)",
+                fontSize: 12.5,
+                color: UA.soft,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {bearerDisplay}
             </div>
+            <div style={{ marginTop: 2, fontSize: 10.5, color: UA.tag }}>Kelivo 这类能填请求头的填这个</div>
           </div>
+          <button type="button" style={COPY_BTN} onClick={() => void handleCopy("bearer")}>
+            复制
+          </button>
+        </div>
 
-          <div>
-            <label htmlFor="ua-set-publicurl" style={LABEL}>
-              公开访问地址（https 反代域名，用于拼出连接地址）
-            </label>
-            <input
-              id="ua-set-publicurl"
-              type="url"
-              placeholder="https://music.example.com"
-              value={publicUrl}
-              onChange={(e) => setPublicUrl(e.target.value)}
-              style={INPUT_BOX}
-            />
-          </div>
+        <button type="button" style={ROW_BTN} onClick={() => setSheet({ kind: "rotate" })}>
+          <RowIcon>
+            <path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3" />
+            <path d="M4 4v4h4M20 20v-4h-4" />
+          </RowIcon>
+          <span style={{ flex: 1, fontSize: 15 }}>换一把新钥匙</span>
+          <RowChevron />
+        </button>
+        <p style={WENKAI_NOTE}>换了以后旧的马上失效，记得回各家前端改成新的</p>
 
-          <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, cursor: "pointer" }}>
-            <span style={{ fontSize: 12.5, color: UA.ink }}>放歌时自动生成听歌特征与听感</span>
-            <input
-              type="checkbox"
-              checked={autoEar}
-              onChange={(e) => setAutoEar(e.target.checked)}
-              style={{ width: 16, height: 16, accentColor: "#5d5560" }}
-            />
-          </label>
+        {/* Section 3: Listening */}
+        <p style={GROUP_LABEL}>听歌</p>
+        <button
+          type="button"
+          style={ROW_BTN}
+          onClick={() => {
+            setSheetError("");
+            setSheet({ kind: "model" });
+          }}
+        >
+          <RowIcon>
+            <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+            <rect x="3" y="14" width="4" height="6" rx="1.5" />
+            <rect x="17" y="14" width="4" height="6" rx="1.5" />
+          </RowIcon>
+          <span style={{ flex: 1, fontSize: 15 }}>听歌模型</span>
+          {modelStatusText && <span style={{ fontSize: 12.5, color: UA.soft }}>{modelStatusText}</span>}
+          <RowChevron />
+        </button>
+        <p style={WENKAI_NOTE}>选填。不配也能用，只是 AI 听不出感受</p>
 
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button type="submit" disabled={saving === "profile"} className="ua-water">
-              {saving === "profile" ? "…" : "保存偏好"}
-            </button>
-          </div>
-        </form>
+        {/* Section 4: Names */}
+        <p style={GROUP_LABEL}>称呼</p>
+        <button
+          type="button"
+          style={ROW_BTN}
+          onClick={() => {
+            setDraftName(data?.userName ?? "我");
+            setSheet({ kind: "name", who: "user" });
+          }}
+        >
+          <RowIcon>
+            <circle cx="12" cy="8" r="4" />
+            <path d="M5 20a7 7 0 0 1 14 0" />
+          </RowIcon>
+          <span style={{ flex: 1, fontSize: 15 }}>你的名字</span>
+          <span style={{ fontSize: 12.5, color: UA.soft }}>{data?.userName ?? "我"}</span>
+          <RowChevron />
+        </button>
 
-        {/* 3. MCP Keys */}
-        <section style={CARD}>
-          <div style={SECTION_TITLE}>MCP 接入密钥</div>
-          <div style={{ fontSize: 11.5, lineHeight: 1.6, color: UA.soft }}>
-            明文只在生成或更换那一次显示。换完后旧密钥立即断开失效，记得同步更新客户端里的地址或请求头。
-          </div>
+        <button
+          type="button"
+          style={ROW_BTN}
+          onClick={() => {
+            setDraftName(data?.aiName ?? "AI");
+            setSheet({ kind: "name", who: "ai" });
+          }}
+        >
+          <RowIcon>
+            <path d="M5 5h14v10H9l-4 4z" />
+          </RowIcon>
+          <span style={{ flex: 1, fontSize: 15 }}>AI 的名字</span>
+          <span style={{ fontSize: 12.5, color: UA.soft }}>{data?.aiName ?? "AI"}</span>
+          <RowChevron />
+        </button>
 
-          {/* URL Path Secret */}
-          <div style={{ paddingTop: 4, borderTop: `0.5px solid ${UA.track}`, display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, color: UA.ink }}>地址密钥（claude.ai / ChatGPT 免头接入）</div>
-                <div style={{ fontSize: 11.5, fontFamily: "var(--font-mono)", color: UA.soft }}>
-                  {data?.mcpKeys.pathMask || "…"}
-                </div>
+        {/* Section 5: Password */}
+        <p style={GROUP_LABEL}>密码</p>
+        <button
+          type="button"
+          style={ROW_BTN}
+          onClick={() => {
+            setCurPass("");
+            setNewPass("");
+            setConfirmPass("");
+            setSheetError("");
+            setSheet({ kind: "password" });
+          }}
+        >
+          <RowIcon>
+            <rect x="5" y="11" width="14" height="9" rx="2" />
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+          </RowIcon>
+          <span style={{ flex: 1, fontSize: 15 }}>修改密码</span>
+          <RowChevron />
+        </button>
+
+        <button type="button" style={ROW_BTN} onClick={() => void handleLogout()}>
+          <RowIcon>
+            <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+            <path d="M10 16l-4-4 4-4M6 12h10" />
+          </RowIcon>
+          <span style={{ flex: 1, fontSize: 15 }}>退出登录</span>
+        </button>
+      </div>
+
+      {/* Sheet 1: Rotate MCP Keys & Public Domain */}
+      {sheet?.kind === "rotate" && (
+        <Sheet latin="Keys" title="换一把新钥匙" onClose={() => setSheet(null)} flush fitContent {...UA_SHEET}>
+          <div style={{ padding: "8px 14px 12px", display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span style={{ fontSize: 11, color: UA.soft, paddingLeft: 12 }}>公开域名（选填，用于拼出完整地址）</span>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  type="url"
+                  placeholder="https://music.example.com"
+                  value={draftPublicUrl}
+                  onChange={(e) => setDraftPublicUrl(e.target.value)}
+                  style={{ ...SHEET_INPUT, flex: 1 }}
+                />
+                <button type="button" disabled={saving} style={{ ...COPY_BTN, height: 44 }} onClick={() => void savePublicUrl()}>
+                  保存
+                </button>
               </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <button
                 type="button"
-                className="ua-water"
-                disabled={saving === "key-path"}
-                onClick={() => void handleRotateKey("path")}
+                disabled={saving}
+                style={{ ...COPY_BTN, width: "100%", height: 44, fontSize: 13.5 }}
+                onClick={() => void rotateKey("path")}
               >
-                {saving === "key-path" ? "…" : "换一把"}
+                换连接地址钥匙（claude.ai / ChatGPT）
               </button>
-            </div>
-            {freshPath && (
-              <div style={{ padding: "10px 12px", borderRadius: 12, background: "rgba(var(--ua-ink-rgb), .06)", display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ fontSize: 11, color: UA.soft }}>新 Streamable HTTP 地址（仅显示这一次）：</div>
-                <div style={{ fontSize: 11.5, fontFamily: "var(--font-mono)", wordBreak: "break-all", color: UA.ink }}>
-                  {`${baseOrigin}/mcp/${freshPath}`}
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
-                  <button
-                    type="button"
-                    className="ua-water"
-                    onClick={() => void copyText(`${baseOrigin}/mcp/${freshPath}`).then((ok) => toast(ok ? "已复制 /mcp 地址" : "复制失败"))}
-                  >
-                    复制 /mcp 地址
-                  </button>
-                  <button
-                    type="button"
-                    className="ua-water"
-                    onClick={() => void copyText(`${baseOrigin}/sse/${freshPath}`).then((ok) => toast(ok ? "已复制 /sse 地址" : "复制失败"))}
-                  >
-                    复制 /sse 地址
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Bearer Token */}
-          <div style={{ paddingTop: 8, borderTop: `0.5px solid ${UA.track}`, display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, color: UA.ink }}>请求头密钥（Authorization: Bearer）</div>
-                <div style={{ fontSize: 11.5, fontFamily: "var(--font-mono)", color: UA.soft, wordBreak: "break-all" }}>
-                  {data?.mcpKeys.bearerMask || "…"} · 端点 {`${baseOrigin}/mcp`}
-                </div>
-              </div>
               <button
                 type="button"
-                className="ua-water"
-                disabled={saving === "key-bearer"}
-                onClick={() => void handleRotateKey("bearer")}
+                disabled={saving}
+                style={{ ...COPY_BTN, width: "100%", height: 44, fontSize: 13.5 }}
+                onClick={() => void rotateKey("bearer")}
               >
-                {saving === "key-bearer" ? "…" : "换一把"}
+                换请求头钥匙（Bearer）
               </button>
             </div>
-            {freshBearer && (
-              <div style={{ padding: "10px 12px", borderRadius: 12, background: "rgba(var(--ua-ink-rgb), .06)", display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ fontSize: 11, color: UA.soft }}>新 Bearer 密钥（仅显示这一次）：</div>
-                <div style={{ fontSize: 11.5, fontFamily: "var(--font-mono)", wordBreak: "break-all", color: UA.ink }}>
-                  {freshBearer}
-                </div>
-                <div>
-                  <button
-                    type="button"
-                    className="ua-water"
-                    onClick={() => void copyText(freshBearer).then((ok) => toast(ok ? "已复制 Bearer 密钥" : "复制失败"))}
-                  >
-                    复制密钥
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
-        </section>
+        </Sheet>
+      )}
 
-        {/* 4. Optional Listen Model */}
-        <form onSubmit={(e) => void saveListenModel(e, false)} style={CARD}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={SECTION_TITLE}>听歌模型（选填）</span>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: UA.soft, cursor: "pointer" }}>
+      {/* Sheet 2: Listen Model */}
+      {sheet?.kind === "model" && (
+        <Sheet
+          latin="Ear"
+          title="听歌模型"
+          onClose={() => setSheet(null)}
+          onConfirm={() => void saveModel(false)}
+          confirmDisabled={saving}
+          flush
+          fitContent
+          {...UA_SHEET}
+        >
+          <div style={{ padding: "8px 14px 12px", display: "flex", flexDirection: "column", gap: 12 }}>
+            <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 13.5, color: UA.ink }}>
+              <span>启用听歌模型</span>
               <input
                 type="checkbox"
                 checked={lmEnabled}
                 onChange={(e) => setLmEnabled(e.target.checked)}
-                style={{ width: 15, height: 15, accentColor: "#5d5560" }}
+                style={{ width: 16, height: 16, accentColor: "#5d5560" }}
               />
-              启用
             </label>
-          </div>
-          <div style={{ fontSize: 11.5, lineHeight: 1.6, color: UA.soft }}>
-            不填也能用信号特征（BPM、调性、能量曲线）；填上支持音频输入的多模态模型后，`listen` 还会写出分段听感。
-          </div>
-
-          <PillPick
-            label="接口协议"
-            options={[
-              { value: "gemini", label: "Gemini" },
-              { value: "openai", label: "OpenAI 兼容" },
-            ]}
-            value={lmKind}
-            onPick={setLmKind}
-            font="12.5px/1 var(--font-song)"
-            skin={UA_PILL}
-          />
-
-          <div>
-            <label htmlFor="ua-lm-baseurl" style={LABEL}>
-              接口地址
+            <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 13.5, color: UA.ink }}>
+              <span>放歌时自动听歌分析</span>
+              <input
+                type="checkbox"
+                checked={draftAutoEar}
+                onChange={(e) => setDraftAutoEar(e.target.checked)}
+                style={{ width: 16, height: 16, accentColor: "#5d5560" }}
+              />
             </label>
+            <PillPick
+              label="接口协议"
+              options={[
+                { value: "gemini", label: "Gemini" },
+                { value: "openai", label: "OpenAI 兼容" },
+              ]}
+              value={lmKind}
+              onPick={setLmKind}
+              font="12.5px/1 var(--font-song)"
+              skin={UA_PILL}
+            />
             <input
-              id="ua-lm-baseurl"
               type="url"
               placeholder={lmKind === "gemini" ? "https://generativelanguage.googleapis.com" : "https://api.openai.com/v1"}
               value={lmBaseUrl}
               onChange={(e) => setLmBaseUrl(e.target.value)}
-              style={INPUT_BOX}
+              style={SHEET_INPUT}
             />
-          </div>
-
-          <div>
-            <label htmlFor="ua-lm-model" style={LABEL}>
-              模型名
-            </label>
             <input
-              id="ua-lm-model"
               type="text"
               placeholder={lmKind === "gemini" ? "gemini-2.5-flash" : "gpt-4o-audio-preview"}
               value={lmModel}
               onChange={(e) => setLmModel(e.target.value)}
-              style={INPUT_BOX}
+              style={SHEET_INPUT}
             />
-          </div>
-
-          <div>
-            <label htmlFor="ua-lm-key" style={LABEL}>
-              API Key {data?.listenModel.hasKey ? `（已保存：${data.listenModel.apiKeyMask}）` : "（未设置）"}
-            </label>
-            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <input
-                id="ua-lm-key"
-                type={showLmKey ? "text" : "password"}
-                autoComplete="off"
-                placeholder={data?.listenModel.hasKey ? "留空则保留现有密钥" : "填入 API Key"}
-                value={lmApiKey}
-                onChange={(e) => setLmApiKey(e.target.value)}
-                style={INPUT_BOX}
-              />
-              <button
-                type="button"
-                aria-label={showLmKey ? "隐藏 API Key" : "显示 API Key"}
-                onClick={() => setShowLmKey((v) => !v)}
-                className="ua-water"
-                style={{ flex: "none" }}
-              >
-                {showLmKey ? "隐藏" : "显示"}
-              </button>
-            </div>
-          </div>
-
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-            {data?.listenModel.hasKey ? (
-              <button
-                type="button"
-                className="ua-water"
-                style={{ color: DELETE_INK }}
-                onClick={(e) => void saveListenModel(e, true)}
-              >
-                清除密钥
-              </button>
-            ) : (
-              <span />
+            <input
+              type="password"
+              autoComplete="off"
+              placeholder={data?.listenModel.hasKey ? `已保存（${data.listenModel.apiKeyMask}），留空不变` : "API Key"}
+              value={lmApiKey}
+              onChange={(e) => setLmApiKey(e.target.value)}
+              style={SHEET_INPUT}
+            />
+            {data?.listenModel.hasKey && (
+              <div style={{ display: "flex", justifyContent: "flex-start" }}>
+                <button
+                  type="button"
+                  disabled={saving}
+                  style={{ ...COPY_BTN, color: DELETE_INK }}
+                  onClick={() => void saveModel(true)}
+                >
+                  清除已存密钥
+                </button>
+              </div>
             )}
-            <button type="submit" disabled={saving === "lm"} className="ua-water">
-              {saving === "lm" ? "…" : "保存模型"}
-            </button>
+            {sheetError && <div style={{ fontSize: 12, color: DELETE_INK }}>{sheetError}</div>}
           </div>
-        </form>
+        </Sheet>
+      )}
 
-        {/* 5. Password Change & Diagnostics */}
-        <form onSubmit={(e) => void handleChangePassword(e)} style={CARD}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={SECTION_TITLE}>修改访问密码</span>
-            <button
-              type="button"
-              onClick={() => setShowPass((v) => !v)}
-              style={{ border: 0, background: "none", fontSize: 12, color: UA.soft, cursor: "pointer", fontFamily: "var(--font-song)" }}
-            >
-              {showPass ? "隐藏密码" : "显示密码"}
-            </button>
-          </div>
-
-          <div>
-            <label htmlFor="ua-cur-password" style={LABEL}>
-              当前密码
-            </label>
+      {/* Sheet 3: Edit Display Name */}
+      {sheet?.kind === "name" && (
+        <Sheet
+          latin="Name"
+          title={sheet.who === "user" ? "你的名字" : "AI 的名字"}
+          onClose={() => setSheet(null)}
+          onConfirm={() => void saveName(sheet.who)}
+          confirmDisabled={saving || !draftName.trim()}
+          flush
+          fitContent
+          {...UA_SHEET}
+        >
+          <div style={{ padding: "8px 14px 12px" }}>
             <input
-              id="ua-cur-password"
-              name="currentPassword"
-              type={showPass ? "text" : "password"}
+              type="text"
+              maxLength={24}
+              autoFocus
+              value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
+              placeholder={sheet.who === "user" ? "我" : "AI"}
+              style={SHEET_INPUT}
+            />
+          </div>
+        </Sheet>
+      )}
+
+      {/* Sheet 4: Change Password */}
+      {sheet?.kind === "password" && (
+        <Sheet
+          latin="Password"
+          title="修改密码"
+          onClose={() => setSheet(null)}
+          onConfirm={() => void savePassword()}
+          confirmDisabled={saving || !curPass || !newPass || !confirmPass}
+          flush
+          fitContent
+          {...UA_SHEET}
+        >
+          <div style={{ padding: "8px 14px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
+            <input
+              type="password"
               autoComplete="current-password"
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              style={INPUT_BOX}
+              placeholder="当前密码"
+              value={curPass}
+              onChange={(e) => setCurPass(e.target.value)}
+              style={SHEET_INPUT}
             />
-          </div>
-
-          <div>
-            <label htmlFor="ua-new-password" style={LABEL}>
-              新密码（至少 6 位）
-            </label>
             <input
-              id="ua-new-password"
-              name="newPassword"
-              type={showPass ? "text" : "password"}
+              type="password"
               autoComplete="new-password"
-              required
-              minLength={6}
-              maxLength={200}
-              enterKeyHint="done"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              style={INPUT_BOX}
+              placeholder="新密码（至少 8 位）"
+              value={newPass}
+              onChange={(e) => setNewPass(e.target.value)}
+              style={SHEET_INPUT}
             />
+            <input
+              type="password"
+              autoComplete="new-password"
+              placeholder="再输一遍新密码"
+              value={confirmPass}
+              onChange={(e) => setConfirmPass(e.target.value)}
+              style={SHEET_INPUT}
+            />
+            {sheetError && <div style={{ fontSize: 12, color: DELETE_INK, textAlign: "center" }}>{sheetError}</div>}
           </div>
-
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button
-              type="submit"
-              disabled={saving === "password" || !currentPassword || newPassword.length < 6}
-              className="ua-water"
-            >
-              {saving === "password" ? "…" : "更新密码"}
-            </button>
-          </div>
-        </form>
-
-        {/* 6. Trace & Logout */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 2px" }}>
-          <button type="button" className="ua-water" onClick={onOpenDebug}>
-            播放排查记录
-          </button>
-          <button
-            type="button"
-            className={`ua-tap ${DROP_CLASS}`}
-            onClick={() => void handleLogout()}
-            style={{
-              ...UA_DROP,
-              height: 32,
-              padding: "0 16px",
-              borderRadius: 999,
-              fontFamily: "var(--font-song)",
-              fontSize: 12.5,
-              color: DELETE_INK,
-              cursor: "pointer",
-            }}
-          >
-            <span>退出登录</span>
-          </button>
-        </div>
-      </div>
+        </Sheet>
+      )}
     </div>
   );
 }

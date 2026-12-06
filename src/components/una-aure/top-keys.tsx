@@ -70,7 +70,7 @@ export function LeftKeys({
           style={{ justifyContent: "flex-start", paddingLeft: 9, marginLeft: -SECOND_KEY_IN }}
         >
           <Lift>
-            <HomeIcon size={18} color={UA.ink} />
+            <HomeIcon size={20} color={UA.ink} />
           </Lift>
         </button>
       )}
@@ -84,7 +84,7 @@ export function RightKeys({ onSearch }: { onSearch?: () => void }) {
       {onSearch && (
         <button type="button" aria-label="搜索" onClick={onSearch} className="ua-top-btn" style={{ marginRight: -SECOND_KEY_IN }}>
           <Lift>
-            <SearchIcon size={18} color={UA.ink} />
+            <SearchIcon size={20} color={UA.ink} />
           </Lift>
         </button>
       )}
@@ -106,7 +106,7 @@ export function HomeTopKeys({
       <div data-cp-group="off" style={{ position: "absolute", left: 16 - RIGHT_KEYS_NUDGE, top: TOP_KEYS_TOP, zIndex: 2 }}>
         <button type="button" aria-label="设置" onClick={onOpenSettings} className="ua-top-btn">
           <Lift>
-            <SettingsIcon size={19} color={UA.ink} />
+            <SettingsIcon size={20} color={UA.ink} />
           </Lift>
         </button>
       </div>
@@ -150,7 +150,7 @@ export function RowKeys({
         {onHome && (
           <button type="button" aria-label="回首页" onClick={onHome} className="ua-top-btn">
             <Lift>
-              <HomeIcon size={18} color={UA.ink} />
+              <HomeIcon size={20} color={UA.ink} />
             </Lift>
           </button>
         )}

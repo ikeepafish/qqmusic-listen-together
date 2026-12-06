@@ -9,7 +9,7 @@ const FACE: Record<Exclude<BackLevel, "room">, { glyph: string; style: CSSProper
   },
   second: {
     glyph: "←",
-    style: { fontFamily: "var(--font-song)", fontSize: 22, transform: "translateY(-0.9px)" },
+    style: { fontFamily: "var(--font-song)", fontSize: 22, transform: "translateY(-2px)" },
   },
 };
 

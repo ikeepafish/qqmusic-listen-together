@@ -272,8 +272,15 @@ export function HomeView({
   const hisListening = live?.hisListening ?? null;
 
   return (
-    <div className="ua-scroll" style={{ paddingBottom: `calc(${20 + 62 + HOME_GAP}px + env(safe-area-inset-bottom))` }}>
-      <div style={{ position: "relative", padding: "calc(8px + env(safe-area-inset-top)) 16px 0" }}>
+    <div
+      className="ua-scroll"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        paddingBottom: `calc(${20 + 62}px + env(safe-area-inset-bottom))`,
+      }}
+    >
+      <div style={{ flex: "none", position: "relative", padding: "calc(8px + env(safe-area-inset-top)) 16px 0" }}>
         <HomeTopKeys onOpenSettings={onOpenSettings} onSearch={() => onNavigate({ kind: "search" })} />
         <div style={{ position: "relative", textAlign: "center", paddingTop: 6 }}>
           <h1 style={{ margin: 0, ...titleType("sub"), color: UA.ink }}>Audimus</h1>
@@ -314,7 +321,7 @@ export function HomeView({
         </div>
       </div>
 
-      <div style={{ padding: `${HOME_GAP}px 26px 0`, display: "flex", flexDirection: "column" }}>
+      <div style={{ margin: "auto 0", padding: "16px 26px", display: "flex", flexDirection: "column" }}>
         {rows.map((row) => (
           <button
             key={row.key}
