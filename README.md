@@ -14,13 +14,14 @@
 
 ## 能做什么
 
-- **同一个播放队列**：网页播放器和 MCP 服务共享同一份播放状态与队列，你点歌或 AI 点歌、插播下一首、切模式都会实时同步；网页端支持手机锁屏与控制中心（Media Session）切歌、拖进度。
-- **歌词逐句留言**：点进歌词页可以勾选一句或多句歌词写下留言，AI 也能在指定歌词行或时间点留下它的批注；进度条上的圆点可直接跳到对应句子。
+- **同一个播放队列**：网页播放器和 MCP 服务共享同一份播放状态与队列，你点歌或 AI 点歌、插播下一首、切播放模式都会实时同步；网页端支持手机锁屏与控制中心（Media Session）切歌、拖进度。
+- **歌词逐句留言**：点进歌词页可以勾选一句或多句歌词写下留言，AI 也能在指定歌词行或时间点留言；点进度条上的圆点可以直接跳到对应那句。
 - **分享歌卡与定时寄出**：挑几句歌词或整首歌生成票根式歌卡，写上附言立即寄出，也可以设定未来时间到点再寄进信箱；AI 同样能用工具回寄歌卡到播放器的「分享」页。
-- **AI 真能「听」一首歌**：内置纯 TypeScript 音频信号分析（安装系统 `ffmpeg` 后解码计算 BPM、调式、三频占比、能量分段）；如果额外配置了支持音频输入的多模态模型，还能生成按时间轴推进的分段听感，放歌时同步显示在进度条下方。
-- **回声、AI 的收藏与听歌详情**：点播、留言、互寄过的歌会自动沉淀进「回声（Echoes）」；AI 有自己独立的收藏夹（Kept）和听歌足迹（Heard）；「听歌详情（Listening）」按周 / 月 / 年统计歌手、歌曲与专辑排行。
+- **AI 真能「听」一首歌**：装了系统 `ffmpeg` 后，内置的纯 TypeScript 分析会算出 BPM、调式、三频占比和能量分段；如果额外配置了支持音频输入的多模态模型，还能生成按时间轴推进的分段听感，放歌时同步显示在进度条下方。
+- **回声与 AI 的收藏**：点播、留言、互寄过的歌会自动沉淀进「回声（Echoes）」；AI 有自己独立的收藏夹（Kept）和听歌足迹（Heard）。
+- **听歌详情**：「听歌详情（Listening）」按周 / 月 / 年统计歌手、歌曲与专辑排行。
 - **账号安全边界**：网页播放器里你可以自己点红心、关注歌手并同步到 QQ 音乐账号；**给 AI 用的工具里不包含任何红心或关注操作（也不设开关）**，AI 无法改动你的 QQ 音乐账号数据。
-- **榜单说明（默认只做了韩国榜，别的榜单请自己抓）**：曲库里的榜单页默认拉取 QQ 音乐韩国榜（`topId = 16`）。QQ 音乐的榜单共用同一个 `musicToplist.ToplistInfoServer` / `GetDetail` 接口，换个榜单编号就行——你可以直接设环境变量 `QQ_CHART_TOP_ID=26`（如 `26` 热歌榜、`62` 飙升榜、`4` 流行指数榜），或者照 `src/lib/una-aure/qq.ts` 里的 `koreaChart()` 自己抓 `y.qq.com` 榜单页请求里的 `topId` 加新页：
+- **榜单**：默认只接了 QQ 音乐韩国榜（`topId = 16`），别的榜单换个编号就行。QQ 音乐的榜单共用同一个 `musicToplist.ToplistInfoServer` / `GetDetail` 接口，你可以直接设环境变量 `QQ_CHART_TOP_ID=26`（如 `26` 热歌榜、`62` 飙升榜、`4` 流行指数榜），或者照 `src/lib/una-aure/qq.ts` 里的 `koreaChart()` 自己抓 `y.qq.com` 榜单页请求里的 `topId` 加新页：
 
 ```json
 {
@@ -36,7 +37,7 @@
 
 单进程架构（Node.js 22 + Hono + SQLite + Vite 静态前端），同一个端口同时提供网页播放器、播放器接口与 MCP 服务。
 
-> **必须配 HTTPS 反向代理**：`claude.ai` 和 `ChatGPT` 的自定义 MCP 连接器都只接受公网 `https://` 地址（需有效 TLS 证书）；手机锁屏控制与 `Secure` 会话 Cookie 也建议走 HTTPS。可以用 Caddy、Nginx 或 Cloudflare Tunnel 反代到容器的 `3000` 端口（注意对 `/sse` 与 `/api/events` 关闭响应缓冲 `proxy_buffering off`）。
+> **必须配 HTTPS 反向代理**：`claude.ai` 和 `ChatGPT` 的自定义 MCP 连接器都只接受公网 `https://` 地址（需有效 TLS 证书）；手机锁屏控制和登录用的 `Secure` Cookie 也都要求 HTTPS。可以用 Caddy、Nginx 或 Cloudflare Tunnel 反代到容器的 `3000` 端口（注意对 `/sse` 与 `/api/events` 关闭响应缓冲 `proxy_buffering off`）。
 
 ### 1. Docker Compose 启动
 
@@ -80,7 +81,7 @@ docker compose up -d --build
 | `DATA_DIR` | 否 | `./data` | SQLite 数据库、主密钥文件、音频流缓存（上限 2 GB LRU）与封面缓存目录 |
 | `PUBLIC_URL` | 建议 | 空 | 你的公网 HTTPS 域名（如 `https://music.example.com`），用于在设置页拼出完整 MCP 地址 |
 | `MASTER_KEY` | 否 | 自动生成 | 用于 AES-256-GCM 加密存储 QQ 登录态、MCP 密钥和模型 API Key。未设置时首次启动会在 `$DATA_DIR/master.key` 生成 `0600` 权限密钥文件（备份数据时请一并保留） |
-| `APP_TIMEZONE` | 否 | `Asia/Shanghai` | 日期显示、定时分享墙上时间与今日推荐跨天刷新的时区 |
+| `APP_TIMEZONE` | 否 | `Asia/Shanghai` | 日期显示、定时分享到点时间与今日推荐跨天刷新所用的时区 |
 | `FFMPEG_PATH` | 否 | `ffmpeg` | 系统 `ffmpeg` 可执行文件路径（未安装时自动跳过信号特征解码，不影响放歌与其他功能） |
 | `QQ_CHART_TOP_ID` | 否 | `16` | 榜单页默认拉取的 QQ 音乐 `topId` |
 | `SETUP_CODE` | 否 | 启动时随机生成并打印到日志 | 第一次设密码时要填的设置码（至少 8 位字母数字），密码设好后失效 |
@@ -140,7 +141,7 @@ codex mcp add audimus --url https://你的域名/mcp --bearer-token-env-var AUDI
 |---|---|---|
 | `now_playing` | 读 | 正在放什么、谁点的、当前秒数、正唱到的那句歌词、这首歌的信号底子与听感 |
 | `search` | 读 | 在 QQ 音乐搜歌曲、歌手、专辑或歌单 |
-| `browse` | 读 | 浏览最近播放、我喜欢、歌单、关注的歌手、今日推荐、韩国榜、回声、AI 的收藏、AI 听过的、分享、听歌统计；支持 `offset` 翻页并返回 `next` |
+| `browse` | 读 | 浏览最近播放、我的收藏、歌单、关注歌手、今日推荐、韩国榜、回声、AI 的收藏、AI 听过的、分享、听歌详情；支持 `offset` 翻页并返回 `next` |
 | `get_list` | 读 | 读取某个歌单、专辑或歌手的曲目列表 |
 | `get_queue` | 读 | 查看当前共享播放队列及每首歌的序号与条目 key |
 | `get_lyrics` | 读 | 读取某首歌（默认当前播放）带时间戳和翻译的歌词，以及挂在各句上的留言 |
