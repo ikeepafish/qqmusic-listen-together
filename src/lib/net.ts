@@ -336,6 +336,23 @@ function requestOnce(
   });
 }
 
+/** DNS is not covered by the socket timeouts, so it gets the connect timeout of its own. */
+async function resolveWithin(
+  hostname: string,
+  allowPrivate: boolean,
+  ms: number,
+): Promise<ResolvedAddress[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new NetError("timeout", "解析上游域名超时")), ms);
+  });
+  try {
+    return await Promise.race([resolveSafely(hostname, { allowPrivate }), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function safeRequest(
   input: string | URL,
   options: SafeRequestOptions,
@@ -364,7 +381,7 @@ export async function safeRequest(
   });
 
   for (let hop = 0; ; hop += 1) {
-    const addresses = await resolveSafely(url.hostname, { allowPrivate });
+    const addresses = await resolveWithin(url.hostname, allowPrivate, settings.connectTimeoutMs);
     const response = await requestOnce(url, addresses, { ...headers, host: url.host }, settings);
 
     const location = response.headers.location;
@@ -581,7 +598,7 @@ export async function safeStream(
   });
 
   for (let hop = 0; ; hop += 1) {
-    const addresses = await resolveSafely(url.hostname, { allowPrivate });
+    const addresses = await resolveWithin(url.hostname, allowPrivate, settings.connectTimeoutMs);
     const response = await streamOnce(url, addresses, { ...headers, host: url.host }, settings);
 
     const location = response.headers.location;

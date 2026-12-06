@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { request as httpRequest } from "node:http";
 import test from "node:test";
 import { serve } from "@hono/node-server";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -11,7 +12,8 @@ import { _resetQqCacheForTest, _setRpcForTest } from "../lib/una-aure/qq.ts";
 import { runDueScheduledShares, stopScheduler } from "../lib/una-aure/scheduler.ts";
 import { listPlayerShares } from "../lib/una-aure/store.ts";
 import { createApp } from "./app.ts";
-import { closeMcpSessions } from "./mcp.ts";
+import { ensureSetupCode, formatSetupCode } from "./auth.ts";
+import { closeMcpSessions, mcpSessionCounts, pruneIdleMcpSessions } from "./mcp.ts";
 
 const EXPECTED_READ_TOOLS = [
   "now_playing",
@@ -187,12 +189,28 @@ test("end-to-end Web Auth, MCP (/mcp & /sse, Bearer & Path Secret), key rotation
     };
     assert.deepEqual(status0, { initialized: false, authenticated: false });
 
-    const setupRes = await fetch(`${baseUrl}/api/auth/setup`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: "test-password-123" }),
-    });
-    assert.equal(setupRes.status, 200);
+    const setupCode = ensureSetupCode(getDb())!;
+    assert.ok(setupCode && setupCode.length >= 16);
+    const postSetup = (body: unknown) =>
+      fetch(`${baseUrl}/api/auth/setup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    // Without the one-time code nobody can claim a fresh deployment
+    assert.equal((await postSetup({ password: "attacker-pass-1" })).status, 403);
+    assert.equal(
+      (await postSetup({ password: "attacker-pass-1", setupCode: "0000-0000-0000-0000" })).status,
+      403,
+    );
+    // Concurrent first setups with the right code: exactly one wins, the other cannot overwrite
+    const [firstRes, raceRes] = await Promise.all([
+      postSetup({ password: "test-password-123", setupCode: formatSetupCode(setupCode).toUpperCase() }),
+      postSetup({ password: "racing-password-9", setupCode }),
+    ]);
+    assert.deepEqual([firstRes.status, raceRes.status].sort(), [200, 409]);
+    assert.equal(ensureSetupCode(getDb()), null, "setup code stops working once a password exists");
+    const setupRes = firstRes.status === 200 ? firstRes : raceRes;
     const cookieHeader = setupRes.headers.get("set-cookie") || "";
     assert.match(cookieHeader, /HttpOnly/i);
     const sessionCookie = cookieHeader.split(";")[0]!;
@@ -501,6 +519,176 @@ test("end-to-end Web Auth, MCP (/mcp & /sse, Bearer & Path Secret), key rotation
     assert.ok(combinedLogs.includes("/sse/[REDACTED]"));
     assert.ok(!combinedLogs.includes(keys0.path), "access logs must never contain old path secret");
     assert.ok(!combinedLogs.includes(rotPathJson.secret), "access logs must never contain rotated path secret");
+
+    // 9. Hardening (origin, body size, SSE endpoint frame, session lifetime, ear status)
+    const bearerNow = rotBearerJson.secret;
+    const pathNow = rotPathJson.secret;
+    const initBody = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } },
+    });
+    const mcpHeaders = {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      Authorization: `Bearer ${bearerNow}`,
+    };
+
+    // 9a. Untrusted browser Origin → 403 on every MCP entry; allowed origin and no Origin pass
+    for (const [path, method] of [
+      ["/mcp", "POST"],
+      [`/mcp/${pathNow}`, "POST"],
+      ["/sse", "GET"],
+      ["/messages?sessionId=x", "POST"],
+    ] as const) {
+      const r = await fetch(`${baseUrl}${path}`, {
+        method,
+        headers: { ...mcpHeaders, Origin: "https://evil.example" },
+        ...(method === "POST" ? { body: initBody } : {}),
+      });
+      assert.equal(r.status, 403, `untrusted origin must be refused on ${path}`);
+      await r.body?.cancel();
+    }
+    process.env.MCP_ALLOWED_ORIGINS = "https://inspector.example";
+    try {
+      const okOrigin = await fetch(`${baseUrl}/mcp`, {
+        method: "POST",
+        headers: { ...mcpHeaders, Origin: "https://inspector.example" },
+        body: initBody,
+      });
+      assert.equal(okOrigin.status, 200);
+      await okOrigin.body?.cancel();
+    } finally {
+      delete process.env.MCP_ALLOWED_ORIGINS;
+    }
+
+    // 9c. The legacy SSE endpoint frame never carries the path secret; the session id is the
+    //     credential for that session only, and it does not work for a Bearer session.
+    const sseAbort = new AbortController();
+    const sseRes = await fetch(`${baseUrl}/sse/${pathNow}`, { signal: sseAbort.signal });
+    const reader = sseRes.body!.getReader();
+    let firstFrame = "";
+    while (!firstFrame.includes("\n\n")) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      firstFrame += new TextDecoder().decode(value);
+    }
+    assert.match(firstFrame, /event: endpoint\ndata: \/messages\?sessionId=/);
+    assert.ok(!firstFrame.includes(pathNow), "SSE endpoint frame must not contain the path secret");
+    const ssePathSid = /sessionId=([0-9a-f-]+)/.exec(firstFrame)![1]!;
+    const postMsg = (sid: string, headers: Record<string, string> = {}) =>
+      fetch(`${baseUrl}/messages?sessionId=${sid}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: initBody,
+      });
+    const okMsg = await postMsg(ssePathSid);
+    assert.equal(okMsg.status, 202);
+    const wrongBearerMsg = await postMsg(ssePathSid, { Authorization: "Bearer nope" });
+    assert.equal(wrongBearerMsg.status, 401);
+    const bearerOnPathSession = await postMsg(ssePathSid, { Authorization: `Bearer ${bearerNow}` });
+    assert.equal(bearerOnPathSession.status, 404, "a session is bound to the auth kind it was opened with");
+
+    // The rotated Bearer connects
+    const clientNewBearer = new Client({ name: "test-new-bearer", version: "1.0.0" });
+    openClients.push(clientNewBearer);
+    await clientNewBearer.connect(
+      new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
+        requestInit: { headers: { Authorization: `Bearer ${bearerNow}` } },
+      }),
+    );
+    assert.equal((await clientNewBearer.listTools()).tools.length, 21);
+    // Rotating the path secret closes that session: its id stops working at once
+    const rot2 = await fetch(`${baseUrl}/api/settings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: sessionCookie },
+      body: JSON.stringify({ action: "rotate-mcp-key", kind: "path" }),
+    });
+    assert.equal(rot2.status, 200);
+    await rot2.body?.cancel();
+    assert.equal((await postMsg(ssePathSid)).status, 404);
+    sseAbort.abort();
+    await reader.cancel().catch(() => {});
+    // A path rotation leaves Bearer sessions alive; the stream opened with the old Bearer was
+    // closed by the earlier Bearer rotation
+    assert.equal((await clientNewBearer.listTools()).tools.length, 21);
+    await assert.rejects(clientSseBearer.listTools());
+
+
+    // 9d. listen_result is really read-only
+    const listenRows = () =>
+      JSON.stringify(getDb().prepare("SELECT id, delivered FROM una_his_listen ORDER BY id").all());
+    const beforeRows = listenRows();
+    await clientNewBearer.callTool({ name: "listen_result", arguments: { mid: "001DEMO01" } });
+    assert.equal(listenRows(), beforeRows);
+
+    // 9e. A known, finished song listens without touching QQ, even when QQ hangs
+    _setRpcForTest(() => new Promise(() => {}));
+    const tFast = Date.now();
+    const rFast = await clientNewBearer.callTool({ name: "listen", arguments: { mid: "001DEMO01" } });
+    assert.ok(Date.now() - tFast < 1500, "cached listen must not wait for QQ");
+    assert.equal((JSON.parse(textOf(rFast)) as { status: string }).status, "done");
+    // An unknown song with QQ hanging gives up at the deadline instead of holding the client
+    const tSlow = Date.now();
+    const rSlow = await clientNewBearer.callTool({ name: "listen", arguments: { mid: "009SLOW09" } });
+    assert.equal(rSlow.isError, true);
+    assert.ok(Date.now() - tSlow < 12_000);
+    installFakeQqRpc();
+
+    // 9f. An ear job that expired before it ran reads as failed, not "listening" forever
+    const db = getDb();
+    db.prepare(
+      `INSERT INTO una_ear (mid, title, artist, status, signal, segments, summary, model, error, updated_at)
+       VALUES ('002DEMO02', 'x', 'y', 'pending', '', '[]', '', '', '', ?)
+       ON CONFLICT (mid) DO UPDATE SET status = 'pending'`,
+    ).run(Date.now());
+    db.prepare(
+      `INSERT INTO job (kind, dedupe_key, payload, status, attempts, max_attempts, due_at, expires_at, created_at)
+       VALUES ('una_ear', 'una_ear:002DEMO02', '{}', 'pending', 0, 2, ?, ?, ?)`,
+    ).run(Date.now() + 60_000, Date.now() - 1, Date.now() - 10_000);
+    const rExpired = await clientNewBearer.callTool({ name: "listen_result", arguments: { mid: "002DEMO02" } });
+    assert.equal((JSON.parse(textOf(rExpired)) as { status: string }).status, "failed");
+
+    // 9g. Idle sessions are reclaimed by the timer path, not only by new traffic
+    assert.ok(mcpSessionCounts().streamable > 0);
+    pruneIdleMcpSessions(Date.now() + 3 * 3600 * 1000);
+    assert.deepEqual(mcpSessionCounts(), { streamable: 0, sse: 0 });
+
+    // 9h. Bodies are capped on actual bytes, also without Content-Length (last: a refused
+    //     upload leaves its keep-alive connection unusable for the client)
+    // Chunked upload with no Content-Length; stops writing as soon as the server answers.
+    const chunkedPost = (path: string, bytes: number, headers: Record<string, string>) =>
+      new Promise<number>((resolve, reject) => {
+        const req = httpRequest(`${baseUrl}${path}`, {
+          method: "POST",
+          headers: { ...headers, "Transfer-Encoding": "chunked", Connection: "close" },
+        });
+        let answered = false;
+        req.on("response", (res) => {
+          answered = true;
+          resolve(res.statusCode ?? 0);
+          res.resume();
+          req.destroy();
+        });
+        req.on("error", (err) => (answered ? undefined : reject(err)));
+        let sent = 0;
+        const pump = () => {
+          while (!answered && sent < bytes) {
+            const n = Math.min(64 * 1024, bytes - sent);
+            sent += n;
+            if (!req.write(Buffer.alloc(n, 32))) return void req.once("drain", pump);
+          }
+          if (!answered) req.end();
+        };
+        pump();
+      });
+    assert.equal(await chunkedPost("/mcp", 5 * 1024 * 1024, mcpHeaders), 413);
+    assert.equal(
+      await chunkedPost("/api/auth/login", 64 * 1024, { "Content-Type": "application/json" }),
+      413,
+    );
+
   } finally {
     stopScheduler();
     for (const cl of openClients) {

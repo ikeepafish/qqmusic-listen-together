@@ -3,15 +3,18 @@ import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import type { HttpBindings } from "@hono/node-server";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 
 import { getDb } from "../lib/db.ts";
 import { ensureMcpKeys } from "../lib/secrets.ts";
 import {
   checkLoginRateLimit,
+  checkSetupCode,
   clearLoginFailures,
   clientIp,
   createSession,
   getSessionCookie,
+  initPassword,
   isPasswordInitialized,
   isValidSession,
   makeLogoutSetCookie,
@@ -103,6 +106,14 @@ export function createApp(options: AppOptions = {}): Hono<{ Bindings: HttpBindin
     }
   });
 
+  // Request body caps, enforced on the actual bytes (also without Content-Length). The login /
+  // setup endpoints are reachable without a session, so they get a tiny cap; MCP messages use
+  // the same 4 MB the MCP SDK applies to legacy SSE.
+  const tooLarge = (c: { json: (b: unknown, s: 413) => Response }) =>
+    c.json({ error: { code: "payload_too_large", message: "请求太大" } }, 413);
+  app.use("/api/auth/*", bodyLimit({ maxSize: 16 * 1024, onError: tooLarge }));
+  app.use("*", bodyLimit({ maxSize: 4 * 1024 * 1024, onError: tooLarge }));
+
   // Health probe (no secrets)
   app.get("/api/health", (c) => c.json({ ok: true }));
 
@@ -119,14 +130,25 @@ export function createApp(options: AppOptions = {}): Hono<{ Bindings: HttpBindin
     if (isPasswordInitialized(db)) {
       return c.json({ error: { code: "already_initialized", message: "密码已设置，请直接登录" } }, 409);
     }
-    let body: { password?: unknown } | null = null;
+    const ip = clientIp(c);
+    if (!checkLoginRateLimit(ip)) {
+      return c.json({ error: { code: "rate_limited", message: "尝试次数过多，请稍后再试" } }, 429);
+    }
+    let body: { password?: unknown; setupCode?: unknown } | null = null;
     try {
-      body = (await c.req.json()) as { password?: unknown };
+      body = (await c.req.json()) as { password?: unknown; setupCode?: unknown };
     } catch {
       body = null;
     }
+    if (!checkSetupCode(String(body?.setupCode ?? ""), db)) {
+      recordLoginFailure(ip);
+      return c.json({ error: { code: "bad_setup_code", message: "设置码不对，在服务器日志里查看" } }, 403);
+    }
     try {
-      setPassword(String(body?.password ?? ""), db);
+      if (!initPassword(String(body?.password ?? ""), db)) {
+        return c.json({ error: { code: "already_initialized", message: "密码已设置，请直接登录" } }, 409);
+      }
+      clearLoginFailures(ip);
       const token = createSession(db);
       c.header("Set-Cookie", makeSessionSetCookie(c, token));
       return c.json({ ok: true });

@@ -7,6 +7,7 @@ import { getJson, postJson } from "../../lib/client/api.ts";
 import { nowMs } from "../../lib/time.ts";
 import { refreshHome, refreshLive, toast } from "./engine.ts";
 import { UA, UA_GLASS, UA_NUMS, UA_PILL, UA_SHEET_GROUND, UA_SHEET_TONE } from "./look.ts";
+import { Mid } from "./mid-text.tsx";
 import { Ink, NightKey, RIGHT_KEYS_NUDGE, TOP_KEYS_TOP } from "./top-keys.tsx";
 
 type ListenModelKind = "gemini" | "openai";
@@ -104,10 +105,27 @@ const SHEET_INPUT: CSSProperties = {
   width: "100%",
 };
 
-function RowIcon({ children, top = 0 }: { children: ReactNode; top?: number }) {
+/**
+ * Row icons share one 18px box (24 grid, 1.5 line) and are drawn to the same 16-unit ink box,
+ * centred in the grid. They sit on the ink centre of the 15px row text, not on its line box:
+ * with Spectral as the primary font and Noto Serif SC for the CJK run (line-height normal), the
+ * CJK ink centre is 0.6px above the line box centre (measured from the bundled font metrics).
+ * `nudge` moves an icon by its main body instead of its outer box (a speech bubble by its body).
+ */
+const ROW_TEXT_MID = -0.6;
+
+function RowIcon({
+  children,
+  top = 0,
+  nudge = 0,
+}: {
+  children: ReactNode;
+  top?: number;
+  nudge?: number;
+}) {
   return (
     <svg
-      style={{ flex: "none", marginTop: top, transform: "translateY(-1.5px)" }}
+      style={{ flex: "none", marginTop: top, transform: `translateY(${ROW_TEXT_MID + nudge}px)` }}
       width={18}
       height={18}
       viewBox="0 0 24 24"
@@ -123,10 +141,17 @@ function RowIcon({ children, top = 0 }: { children: ReactNode; top?: number }) {
   );
 }
 
+/**
+ * Two-line rows (address / bearer) are top-aligned: the 15px title has line-height 22, whose
+ * line box comes out 24px tall with the CJK ink centre 11.73px from its top, so an 18px icon
+ * starts 2.73px down (top = 2.73 minus ROW_TEXT_MID, which RowIcon adds back).
+ */
+const TWO_LINE_ICON_TOP = 2.73 - ROW_TEXT_MID;
+
 function RowChevron() {
   return (
     <svg
-      style={{ flex: "none" }}
+      style={{ flex: "none", transform: `translateY(${ROW_TEXT_MID}px)` }}
       width={14}
       height={14}
       viewBox="0 0 24 24"
@@ -393,13 +418,13 @@ export function SettingsView({
         {/* Section 1: QQ Music */}
         <p style={{ ...GROUP_LABEL, marginTop: 0 }}>QQ 音乐</p>
         <label style={ROW_BTN}>
-          <RowIcon>
+          <RowIcon nudge={0.75}>
             <circle cx="7" cy="17" r="3" />
             <path d="M10 17V4l10-2v13" />
             <circle cx="17" cy="15" r="3" />
           </RowIcon>
           <span style={{ flex: 1, fontSize: 15 }}>登录态</span>
-          {qqStatusText && <span style={{ fontSize: 12.5, color: UA.soft }}>{qqStatusText}</span>}
+          {qqStatusText && <span style={{ fontSize: 12.5, color: UA.soft }}><Mid>{qqStatusText}</Mid></span>}
           <RowChevron />
           <input
             type="file"
@@ -416,7 +441,7 @@ export function SettingsView({
         {/* Section 2: Connect AI */}
         <p style={GROUP_LABEL}>连接 AI</p>
         <div style={{ padding: "12px 0", display: "flex", alignItems: "flex-start", gap: 16 }}>
-          <RowIcon top={2}>
+          <RowIcon top={TWO_LINE_ICON_TOP}>
             <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
             <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
           </RowIcon>
@@ -435,7 +460,7 @@ export function SettingsView({
             >
               {pathDisplay}
             </div>
-            <div style={{ marginTop: 2, fontSize: 10.5, color: UA.tag }}>claude.ai、ChatGPT 填这个</div>
+            <div style={{ marginTop: 2, fontSize: 10.5, color: UA.tag }}><Mid>claude.ai、ChatGPT 填这个</Mid></div>
           </div>
           <button type="button" style={COPY_BTN} onClick={() => void handleCopy("path")}>
             复制
@@ -443,7 +468,7 @@ export function SettingsView({
         </div>
 
         <div style={{ padding: "12px 0", display: "flex", alignItems: "flex-start", gap: 16 }}>
-          <RowIcon top={2}>
+          <RowIcon top={TWO_LINE_ICON_TOP} nudge={0.75}>
             <circle cx="8" cy="15" r="4" />
             <path d="M11 12l9-9M17 6l3 3M15 8l2 2" />
           </RowIcon>
@@ -462,7 +487,7 @@ export function SettingsView({
             >
               {bearerDisplay}
             </div>
-            <div style={{ marginTop: 2, fontSize: 10.5, color: UA.tag }}>Kelivo 这类能填请求头的填这个</div>
+            <div style={{ marginTop: 2, fontSize: 10.5, color: UA.tag }}><Mid>Kelivo 这类能填请求头的填这个</Mid></div>
           </div>
           <button type="button" style={COPY_BTN} onClick={() => void handleCopy("bearer")}>
             复制
@@ -491,11 +516,11 @@ export function SettingsView({
         >
           <RowIcon>
             <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
-            <rect x="3" y="14" width="4" height="6" rx="1.5" />
-            <rect x="17" y="14" width="4" height="6" rx="1.5" />
+            <rect x="4" y="14" width="4" height="6" rx="1.5" />
+            <rect x="16" y="14" width="4" height="6" rx="1.5" />
           </RowIcon>
           <span style={{ flex: 1, fontSize: 15 }}>听歌模型</span>
-          {modelStatusText && <span style={{ fontSize: 12.5, color: UA.soft }}>{modelStatusText}</span>}
+          {modelStatusText && <span style={{ fontSize: 12.5, color: UA.soft }}><Mid>{modelStatusText}</Mid></span>}
           <RowChevron />
         </button>
         <p style={WENKAI_NOTE}>选填。不配也能用，只是 AI 听不出感受</p>
@@ -515,7 +540,7 @@ export function SettingsView({
             <path d="M5 20a7 7 0 0 1 14 0" />
           </RowIcon>
           <span style={{ flex: 1, fontSize: 15 }}>你的名字</span>
-          <span style={{ fontSize: 12.5, color: UA.soft }}>{data?.userName ?? "我"}</span>
+          <span style={{ fontSize: 12.5, color: UA.soft }}><Mid>{data?.userName ?? "我"}</Mid></span>
           <RowChevron />
         </button>
 
@@ -527,11 +552,11 @@ export function SettingsView({
             setSheet({ kind: "name", who: "ai" });
           }}
         >
-          <RowIcon>
+          <RowIcon nudge={1.5}>
             <path d="M5 5h14v10H9l-4 4z" />
           </RowIcon>
-          <span style={{ flex: 1, fontSize: 15 }}>AI 的名字</span>
-          <span style={{ fontSize: 12.5, color: UA.soft }}>{data?.aiName ?? "AI"}</span>
+          <span style={{ flex: 1, fontSize: 15 }}><Mid>AI 的名字</Mid></span>
+          <span style={{ fontSize: 12.5, color: UA.soft }}><Mid>{data?.aiName ?? "AI"}</Mid></span>
           <RowChevron />
         </button>
 
@@ -558,8 +583,8 @@ export function SettingsView({
 
         <button type="button" style={ROW_BTN} onClick={() => void handleLogout()}>
           <RowIcon>
-            <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
-            <path d="M10 16l-4-4 4-4M6 12h10" />
+            <path d="M13 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+            <path d="M9 16l-4-4 4-4M5 12h10" />
           </RowIcon>
           <span style={{ flex: 1, fontSize: 15 }}>退出登录</span>
         </button>

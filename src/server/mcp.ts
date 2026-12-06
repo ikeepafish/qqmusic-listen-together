@@ -36,6 +36,7 @@ import {
   earBasis,
   earLineAt,
   getDisplayNames,
+  getPublicUrl,
   keepHisSong,
   listeningStats,
   listHisHeard,
@@ -49,13 +50,24 @@ import {
   readEar,
   readMailbox,
   readPlayer,
+  readSongMeta,
   recordHisListen,
   saveShare,
   unkeepHisSong,
 } from "../lib/una-aure/store.ts";
-import type { Song } from "../lib/una-aure/types.ts";
+import type { EarRecord, Song } from "../lib/una-aure/types.ts";
 
 type AuthKind = "bearer" | "path";
+
+const LISTEN_DEADLINE_MS = 8_000;
+
+function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("QQ 音乐响应太慢，稍后再试")), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
 
 const PAGE = 30;
 const SINGER_PAGE = 50;
@@ -594,9 +606,6 @@ export function createAudimusMcpServer(): McpServer {
         return textResult({ mid: targetMid, status: "not_started" });
       }
       if (rec.status === "done") {
-        db.prepare("UPDATE una_his_listen SET delivered = 1 WHERE mid = ? AND delivered = 0").run(
-          targetMid,
-        );
         return textResult({
           mid: rec.mid,
           song: `${rec.title} - ${rec.artist}`,
@@ -629,21 +638,32 @@ export function createAudimusMcpServer(): McpServer {
     },
     async ({ mid }) => {
       const db = getDb();
+      const doneResult = (s: Song, rec: EarRecord) =>
+        textResult({
+          status: "done",
+          mid: s.mid,
+          song: `${s.title} - ${s.artist}`,
+          basis: earBasis(rec),
+          summary: rec.summary,
+          segments: rec.segments,
+        });
       try {
-        const track = await detail(mid);
-        const s = song(track);
+        // Fast path: a finished listen for a song we already know needs no call to QQ at all.
+        const known = readSongMeta(db, mid);
+        const cached = known ? readEar(db, mid) : null;
+        if (known && cached?.status === "done") {
+          recordHisListen(db, known, true);
+          emitUnaEvent("all");
+          return doneResult(known, cached);
+        }
+        // One deadline for the whole call (QQ lookup included), so a slow upstream or DNS
+        // can never hold the MCP client past it.
+        const s = known ?? song(await withDeadline(detail(mid), LISTEN_DEADLINE_MS));
         const existing = readEar(db, s.mid);
         if (existing?.status === "done") {
           recordHisListen(db, s, true);
           emitUnaEvent("all");
-          return textResult({
-            status: "done",
-            mid: s.mid,
-            song: `${s.title} - ${s.artist}`,
-            basis: earBasis(existing),
-            summary: existing.summary,
-            segments: existing.segments,
-          });
+          return doneResult(s, existing);
         }
         const listenId = recordHisListen(db, s, false);
         enqueueSongEar(db, s, "listen");
@@ -651,14 +671,7 @@ export function createAudimusMcpServer(): McpServer {
         const ready = await waitForEar(db, s.mid, 2_000);
         if (ready?.status === "done") {
           markHisListenDelivered(db, listenId);
-          return textResult({
-            status: "done",
-            mid: s.mid,
-            song: `${s.title} - ${s.artist}`,
-            basis: earBasis(ready),
-            summary: ready.summary,
-            segments: ready.segments,
-          });
+          return doneResult(s, ready);
         }
         return textResult({
           status: "listening",
@@ -1008,26 +1021,52 @@ type LegacySseEntry = {
 };
 
 const SESSION_IDLE_MS = 2 * 3600 * 1000;
+/** Per transport. Beyond this the least recently used session is closed. */
+const MAX_SESSIONS = 64;
 const streamableSessions = new Map<string, StreamableEntry>();
 const legacySseSessions = new Map<string, LegacySseEntry>();
 
-function pruneIdleMcpSessions(): void {
-  const cutoff = Date.now() - SESSION_IDLE_MS;
-  for (const [id, s] of streamableSessions) {
-    if (s.lastUsed < cutoff) {
-      streamableSessions.delete(id);
-      void s.transport.close().catch(() => {});
-      void s.server.close().catch(() => {});
-    }
-  }
-  for (const [id, s] of legacySseSessions) {
-    if (s.lastUsed < cutoff) {
-      legacySseSessions.delete(id);
-      void s.transport.close().catch(() => {});
-      void s.server.close().catch(() => {});
-    }
+type AnyEntry = StreamableEntry | LegacySseEntry;
+
+function dropSession(map: Map<string, AnyEntry>, id: string, s: AnyEntry): void {
+  map.delete(id);
+  void s.transport.close().catch(() => {});
+  void s.server.close().catch(() => {});
+}
+
+export function pruneIdleMcpSessions(now = Date.now()): void {
+  const cutoff = now - SESSION_IDLE_MS;
+  for (const map of [streamableSessions, legacySseSessions] as Map<string, AnyEntry>[]) {
+    for (const [id, s] of map) if (s.lastUsed < cutoff) dropSession(map, id, s);
   }
 }
+
+/** Makes room for one more session under the cap by closing the least recently used ones. */
+function makeRoom(map: Map<string, AnyEntry>): void {
+  while (map.size >= MAX_SESSIONS) {
+    let oldest: [string, AnyEntry] | null = null;
+    for (const e of map) if (!oldest || e[1].lastUsed < oldest[1].lastUsed) oldest = e;
+    if (!oldest) return;
+    dropSession(map, oldest[0], oldest[1]);
+  }
+}
+
+/** Looks a session up, refusing (and closing) one that has been idle past the limit. */
+function liveSession<T extends AnyEntry>(map: Map<string, T>, id: string, now = Date.now()): T | null {
+  const s = map.get(id);
+  if (!s) return null;
+  if (s.lastUsed < now - SESSION_IDLE_MS) {
+    dropSession(map as Map<string, AnyEntry>, id, s);
+    return null;
+  }
+  return s;
+}
+
+export function mcpSessionCounts(): { streamable: number; sse: number } {
+  return { streamable: streamableSessions.size, sse: legacySseSessions.size };
+}
+
+let pruneTimer: ReturnType<typeof setInterval> | null = null;
 
 export async function closeMcpSessions(kind?: AuthKind): Promise<void> {
   const tasks: Promise<unknown>[] = [];
@@ -1059,6 +1098,34 @@ function authenticateMcp(c: Context, pathSecret?: string): AuthKind | null {
   return null;
 }
 
+/**
+ * MCP Streamable HTTP requires rejecting requests whose Origin is not trusted (DNS rebinding).
+ * Native clients and server-side connectors send no Origin and are allowed; browsers may come
+ * only from this server's own PUBLIC_URL or an origin listed in MCP_ALLOWED_ORIGINS.
+ */
+export function isAllowedMcpOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+  const allowed = new Set<string>();
+  const add = (u: string) => {
+    try {
+      allowed.add(new URL(u.trim()).origin);
+    } catch {
+      // ignore malformed entries
+    }
+  };
+  const publicUrl = getPublicUrl(getDb());
+  if (publicUrl) add(publicUrl);
+  for (const o of (process.env.MCP_ALLOWED_ORIGINS ?? "").split(",")) if (o.trim()) add(o);
+  return allowed.has(origin.trim());
+}
+
+function forbiddenOrigin(c: Context) {
+  return c.json(
+    { jsonrpc: "2.0", error: { code: -32001, message: "Forbidden origin" }, id: null },
+    403,
+  );
+}
+
 function unauthorizedMcp(c: Context) {
   return c.json(
     {
@@ -1072,6 +1139,7 @@ function unauthorizedMcp(c: Context) {
 }
 
 async function handleStreamableHttp(c: Context, pathSecret?: string): Promise<Response> {
+  if (!isAllowedMcpOrigin(c.req.header("origin"))) return forbiddenOrigin(c);
   const authKind = authenticateMcp(c, pathSecret);
   if (!authKind) return unauthorizedMcp(c);
 
@@ -1079,7 +1147,7 @@ async function handleStreamableHttp(c: Context, pathSecret?: string): Promise<Re
   const sessionId = c.req.header("mcp-session-id");
 
   if (sessionId) {
-    const existing = streamableSessions.get(sessionId);
+    const existing = liveSession(streamableSessions, sessionId);
     if (!existing || existing.authKind !== authKind) {
       return Response.json(
         {
@@ -1110,6 +1178,7 @@ async function handleStreamableHttp(c: Context, pathSecret?: string): Promise<Re
   transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: () => randomUUID(),
     onsessioninitialized: (sid) => {
+      makeRoom(streamableSessions as Map<string, AnyEntry>);
       streamableSessions.set(sid, {
         authKind,
         server,
@@ -1131,6 +1200,7 @@ async function handleLegacySseConnect(
   c: Context<{ Bindings: HttpBindings }>,
   pathSecret?: string,
 ): Promise<Response> {
+  if (!isAllowedMcpOrigin(c.req.header("origin"))) return forbiddenOrigin(c);
   const authKind = authenticateMcp(c, pathSecret);
   if (!authKind) return unauthorizedMcp(c);
 
@@ -1140,12 +1210,14 @@ async function handleLegacySseConnect(
     return c.json({ error: "Legacy SSE requires Node HTTP server bindings" }, 500);
   }
 
-  const postEndpoint =
-    pathSecret !== undefined ? `/messages/${encodeURIComponent(pathSecret)}` : "/messages";
+  // The endpoint event never carries the long-lived path secret: a path-secret session posts to
+  // plain /messages and its random session id is the credential (it dies with the session, and
+  // rotating the path secret closes every path session).
   const server = createAudimusMcpServer();
-  const transport = new SSEServerTransport(postEndpoint, res);
+  const transport = new SSEServerTransport("/messages", res);
   const sid = transport.sessionId;
 
+  makeRoom(legacySseSessions as Map<string, AnyEntry>);
   legacySseSessions.set(sid, {
     authKind,
     server,
@@ -1166,11 +1238,19 @@ async function handleLegacySseMessage(
   c: Context<{ Bindings: HttpBindings }>,
   pathSecret?: string,
 ): Promise<Response> {
-  const authKind = authenticateMcp(c, pathSecret);
-  if (!authKind) return unauthorizedMcp(c);
+  if (!isAllowedMcpOrigin(c.req.header("origin"))) return forbiddenOrigin(c);
+  // Bearer sessions must keep sending the header; a path-secret session is identified by its
+  // session id alone (see handleLegacySseConnect). `/messages/<secret>` is still accepted.
+  let authKind: AuthKind | null;
+  if (pathSecret !== undefined || c.req.header("authorization")) {
+    authKind = authenticateMcp(c, pathSecret);
+    if (!authKind) return unauthorizedMcp(c);
+  } else {
+    authKind = "path";
+  }
 
   const sessionId = c.req.query("sessionId") || "";
-  const entry = legacySseSessions.get(sessionId);
+  const entry = liveSession(legacySseSessions, sessionId);
   if (!entry || entry.authKind !== authKind) {
     return c.json(
       { jsonrpc: "2.0", error: { code: -32001, message: "Session not found" }, id: null },
@@ -1194,6 +1274,11 @@ async function handleLegacySseMessage(
 }
 
 export function mountMcpRoutes(app: Hono<{ Bindings: HttpBindings }>): void {
+  if (!pruneTimer) {
+    pruneTimer = setInterval(() => pruneIdleMcpSessions(), 5 * 60_000);
+    pruneTimer.unref();
+  }
+
   // Streamable HTTP (Bearer header or URL path secret)
   app.all("/mcp", (c) => handleStreamableHttp(c));
   app.all("/mcp/:secret", (c) => handleStreamableHttp(c, c.req.param("secret")));

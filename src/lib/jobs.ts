@@ -19,7 +19,24 @@ export type ClaimedJob = {
   maxAttempts: number;
 };
 
-const STALE_RUNNING_MS = 10 * 60 * 1000;
+export const STALE_RUNNING_MS = 10 * 60 * 1000;
+
+/**
+ * Whether a job with this dedupe key can still run: pending and not expired, or running and not
+ * stale. Read-only, so callers can show a terminal state before the scheduler gets to clean up.
+ */
+export function hasLiveJob(db: DatabaseSync, dedupeKey: string, now = nowMs()): boolean {
+  const row = db
+    .prepare(
+      `SELECT 1 FROM job
+        WHERE dedupe_key = ?
+          AND ((status = 'pending' AND (expires_at IS NULL OR expires_at > ?))
+            OR (status = 'running' AND claimed_at IS NOT NULL AND claimed_at > ?))
+        LIMIT 1`,
+    )
+    .get(dedupeKey, now, now - STALE_RUNNING_MS);
+  return Boolean(row);
+}
 
 export function enqueueJob(db: DatabaseSync, input: EnqueueJobInput): number | null {
   const at = input.at ?? nowMs();

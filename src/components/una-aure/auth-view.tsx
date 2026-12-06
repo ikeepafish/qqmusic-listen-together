@@ -32,6 +32,7 @@ export function AuthView({
   const night = useUaNight();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [setupCode, setSetupCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -54,11 +55,15 @@ export function AuthView({
     setError("");
     setBusy(true);
     const endpoint = isSetup ? "/api/auth/setup" : "/api/auth/login";
-    const res = await postJson<{ ok?: boolean }>(endpoint, { password });
+    const res = await postJson<{ ok?: boolean }>(
+      endpoint,
+      isSetup ? { password, setupCode } : { password },
+    );
     setBusy(false);
     if (res.ok) {
       setPassword("");
       setConfirm("");
+      setSetupCode("");
       onAuthenticated();
       return;
     }
@@ -127,6 +132,27 @@ export function AuthView({
           gap: 12,
         }}
       >
+        {isSetup && (
+          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={{ fontSize: 11, color: UA.soft, paddingLeft: 16 }}>设置码（服务器日志里）</span>
+            <input
+              id="audimus-setup-code"
+              name="setupCode"
+              type="text"
+              autoComplete="one-time-code"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              required
+              maxLength={64}
+              enterKeyHint="next"
+              value={setupCode}
+              onChange={(e) => setSetupCode(e.target.value)}
+              style={FIELD_STYLE}
+            />
+          </label>
+        )}
+
         <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={{ fontSize: 11, color: UA.soft, paddingLeft: 16 }}>密码</span>
           <input
@@ -173,7 +199,7 @@ export function AuthView({
         <div style={{ marginTop: 22, display: "flex", justifyContent: "center" }}>
           <button
             type="submit"
-            disabled={busy || !password || (isSetup && !confirm)}
+            disabled={busy || !password || (isSetup && (!confirm || !setupCode))}
             className="ua-tap"
             style={{
               height: 44,

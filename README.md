@@ -83,15 +83,17 @@ docker compose up -d --build
 | `APP_TIMEZONE` | 否 | `Asia/Shanghai` | 日期显示、定时分享墙上时间与今日推荐跨天刷新的时区 |
 | `FFMPEG_PATH` | 否 | `ffmpeg` | 系统 `ffmpeg` 可执行文件路径（未安装时自动跳过信号特征解码，不影响放歌与其他功能） |
 | `QQ_CHART_TOP_ID` | 否 | `16` | 榜单页默认拉取的 QQ 音乐 `topId` |
+| `SETUP_CODE` | 否 | 启动时随机生成并打印到日志 | 第一次设密码时要填的设置码（至少 8 位字母数字），密码设好后失效 |
+| `MCP_ALLOWED_ORIGINS` | 否 | 空 | 浏览器里调 MCP 时允许的来源（逗号分隔，如 MCP Inspector 的地址）；`PUBLIC_URL` 自动放行，不带来源的客户端不受影响 |
 | `ALLOW_PRIVATE_MODEL_URL` | 否 | `0` | 听歌模型接口默认拦截内网与回环地址（防 SSRF）；若连接本机或内网自建模型网关可设为 `1` |
 
 ### 3. 初始化密码与导入 QQ 音乐登录态
 
-1. **设置访问密码**：第一次在浏览器打开你的域名，按提示设置至少 6 位的访问密码。密码以 `scrypt` 加盐哈希保存，登录后通过 `HttpOnly; SameSite=Lax` Cookie 鉴权（包括 `/api/una-aure?op=audio` 音频流接口在内，未登录一律拦截）。
+1. **设置访问密码**：第一次在浏览器打开你的域名，填设置码和至少 8 位的访问密码。设置码在服务启动日志里（`docker compose logs audimus | grep 设置码`），也可以用环境变量 `SETUP_CODE` 自己定；密码设好后它就失效，防止别人先一步打开你刚部署的站。密码以 `scrypt` 加盐哈希保存，登录后通过 `HttpOnly; SameSite=Lax` Cookie 鉴权（包括 `/api/una-aure?op=audio` 音频流接口在内，未登录一律拦截）。
 2. **导出并导入 QQ 音乐 Cookie**：
    - 在电脑浏览器打开 `https://y.qq.com` 并登录你的 QQ 音乐账号（建议用 QQ 登录，通常带完整续期字段）。
    - 用浏览器扩展（例如 `Cookie-Editor`）将当前站点 Cookie 导出为 **JSON** 文件（包含 `uin`、`qm_keyst` 或 `qqmusic_key` 等字段）。
-   - 在 Audimus 首页底部或左上角「设置 → QQ 音乐登录态」点击 **导入 Cookie JSON** 选择该文件。
+   - 在「设置 → QQ 音乐 → 登录态」选择该文件导入。
    - **自动续期**：如果导出的 Cookie 里带有 `psrf_qqopenid`、`psrf_qqaccess_token`、`psrf_qqrefresh_token`，后台调度器会在登录态到期前 12 小时内自动向 QQ 音乐刷新凭据；若只导出了基础会话字段或上游拒绝刷新，过期后重新导出导入即可。
    - *安全提示*：导出的 JSON 文件含有你的账号凭据，导入成功后请随手从本地下载目录删除，切勿发给他人或上传公开仓库。
 
@@ -102,34 +104,31 @@ docker compose up -d --build
 
 ---
 
-## 各前端怎么接
+## 接 AI
 
-打开播放器左上角 **设置 → MCP 接入密钥**，点一次「换一把」即可生成并复制完整连接地址（明文只在当场显示一次，数据库里仅存加密密文和掩码）。
+两把钥匙都在播放器 **设置 → 连接 AI**：「连接地址」是带密钥的 `https://你的域名/mcp/<密钥>`，「请求头钥匙」是给 `Authorization: Bearer` 用的。点「换一把新钥匙」后旧的立刻失效，记得回各家改。
 
-### 1. claude.ai（网页版 / 桌面端 / 手机端）
+### 接 Claude Code 或 Codex
 
-1. 在 Audimus 设置页的「地址密钥」点 **换一把**，复制生成的 `https://你的域名/mcp/<密钥>`。
-2. 打开 claude.ai：**设置（Settings）→ 连接器（Connectors）→ 添加自定义连接器（Add custom connector）**。
-3. 名称填 `Audimus`（或你喜欢的名字），远程 MCP 服务器地址填刚才复制的 `https://你的域名/mcp/<密钥>`，鉴权方式保持 **不鉴权（None / OAuth 留空）**，保存即可。
+```bash
+# Claude Code
+claude mcp add --transport http audimus https://你的域名/mcp \
+  --header "Authorization: Bearer <请求头钥匙>"
 
-### 2. ChatGPT
+# Codex（mcp add 不收请求头，Bearer 从环境变量读）
+export AUDIMUS_TOKEN=<请求头钥匙>
+codex mcp add audimus --url https://你的域名/mcp --bearer-token-env-var AUDIMUS_TOKEN
+```
 
-1. 打开 ChatGPT：**设置 → 连接器（Connectors）→ 高级 / 开发者模式（Developer mode）→ 新建连接器**。
-2. MCP 地址同样填 `https://你的域名/mcp/<密钥>`，鉴权方式选 **不鉴权（No authentication）**。
-3. 本服务已为全部 9 个只读工具标注 `readOnlyHint: true`；调用点歌、留言、收藏等 12 个写操作工具时，ChatGPT 会按其平台规则弹出操作确认。
+### 其他前端
 
-### 3. Kelivo 等支持自定义请求头的客户端
+- **claude.ai**：设置 → 连接器 → 添加自定义连接器，地址填「连接地址」`https://你的域名/mcp/<密钥>`，不鉴权。
+- **ChatGPT**：开发者模式里新建连接器，地址同上，鉴权选「无」。写操作工具会按 ChatGPT 的规则弹确认。
+- **Kelivo** 这类能填请求头的：地址 `https://你的域名/mcp`，请求头 `Authorization: Bearer <请求头钥匙>`；只支持老式 SSE 的填 `https://你的域名/sse`。
 
-- **Streamable HTTP（推荐）**：
-  - 地址填：`https://你的域名/mcp`
-  - 请求头填：`Authorization: Bearer <在设置页「请求头密钥」生成的密钥>`
-- **旧版 SSE 客户端**：
-  - 若客户端只支持老式 MCP SSE 传输，地址填 `https://你的域名/sse`（配 `Authorization: Bearer <密钥>`），或免请求头填 `https://你的域名/sse/<地址密钥>`。
+地址里带密钥会留在各家配置和反代日志里。本服务自己的访问日志会把它遮成 `/mcp/[REDACTED]`，反代那边请对 `/mcp/`、`/sse/` 关掉访问日志或遮掉路径。浏览器里的 MCP 调试工具要先把它的来源加进 `MCP_ALLOWED_ORIGINS`。
 
-### 4. 换密钥与日志安全提醒
-
-- **一键轮换**：在播放器「设置 → MCP 接入密钥」里，「地址密钥」和「请求头密钥」两把钥匙互相独立，点 **换一把** 后旧密钥与正在连着的旧会话会**立即失效**。换完后请同步去 claude.ai、ChatGPT 或 Kelivo 更新地址 / 请求头。
-- **地址带密钥的注意事项**：`/mcp/<密钥>` 把凭据放在 URL 路径里，可能会留在浏览器历史、各家连接器配置以及你的反向代理访问日志中。Audimus 自身的访问日志已自动将其脱敏为 `/mcp/[REDACTED]`；配置 Nginx / Caddy 反代时，也建议对 `/mcp/`、`/sse/`、`/messages/` 路径关闭访问日志或脱敏路径。
+实际测过的只有官方 MCP SDK 客户端在本机连 `/mcp` 和 `/sse`、Bearer 和地址密钥四种组合（见 `src/server/mcp-and-security.test.ts`）；Claude Code、Codex、claude.ai、ChatGPT、Kelivo 都是照各家文档写的，没有实际连过，碰到问题欢迎提 issue。
 
 ---
 

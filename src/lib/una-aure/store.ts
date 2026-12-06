@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
+import { hasLiveJob } from "../jobs.ts";
 import { nowMs } from "../time.ts";
 import { applyOp, emptyPlayer, type OpResult, type PlayerOp } from "./player-logic.ts";
 import { fmtSec, noteSpan } from "./note-lines.ts";
@@ -132,6 +133,20 @@ export function saveSongMeta(db: DatabaseSync, s: Song, at = nowMs()) {
     JSON.stringify(s),
     at,
   );
+}
+
+/** The song as last seen from QQ (saved whenever it is played, queued or listened to). */
+export function readSongMeta(db: DatabaseSync, mid: string): Song | null {
+  const row = db.prepare("SELECT body FROM una_song_meta WHERE mid=?").get(mid) as
+    | { body: string }
+    | undefined;
+  if (!row) return null;
+  try {
+    const s = JSON.parse(row.body) as Song;
+    return s && s.mid === mid && typeof s.title === "string" ? s : null;
+  } catch {
+    return null;
+  }
 }
 
 export function recordPlayStart(db: DatabaseSync, s: Song, by: "他" | "她", at = nowMs()) {
@@ -799,16 +814,20 @@ export function readEar(db: DatabaseSync, mid: string): EarRecord | null {
     segments = [];
   }
   segments = fitEarTimeline(segments, earDuration(db, row.mid, row.signal));
+  // A pending / running record whose job expired, went stale or gave up would otherwise read as
+  // "listening" forever; report it as failed (listening again re-queues it).
+  const orphaned =
+    (row.status === "pending" || row.status === "running") && !hasLiveJob(db, `una_ear:${row.mid}`);
   return {
     mid: row.mid,
     title: row.title,
     artist: row.artist,
-    status: row.status,
+    status: orphaned ? "failed" : row.status,
     signal: row.signal,
     segments,
     summary: row.summary,
     model: row.model,
-    error: row.error,
+    error: orphaned ? row.error || "expired" : row.error,
     updatedAt: row.updated_at,
   };
 }
