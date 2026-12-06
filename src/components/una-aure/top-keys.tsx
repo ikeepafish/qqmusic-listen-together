@@ -1,29 +1,25 @@
-import type { CSSProperties, ReactNode } from "react";
 import { BackGlyph } from "../ui/back-glyph.tsx";
 import { UA } from "./look.ts";
 import { setUaNight, useUaNight } from "./night.ts";
 import { HomeIcon, NIGHT_MOON, SearchIcon, SettingsIcon } from "./una-icons.tsx";
 
+/** The second left key goes back to the home page; the player shell registers how. */
+let goHome: () => void = () => {};
+export function setGoHome(fn: () => void): void {
+  goHome = fn;
+}
+
 export const TOP_KEYS_TOP = "calc(8px + env(safe-area-inset-top))";
+
 export const RIGHT_KEYS_NUDGE = 4;
 export const KEY_INK_RIGHT = 27;
+
 const SECOND_KEY_IN = 8;
 
-/**
- * Optical subject offsets (x, y) inside each 44x44 top-bar button so every icon's
- * visual subject shares the exact horizontal midline of the page title.
- * - back: ← horizontal bar sits 2.75px high after BackGlyph's own -0.9px nudge
- * - settings: centered sliders (y: 5..19 in 24-grid)
- * - home: house outline spans y: 4.5..20.5 -> +0.4px low at 19px
- * - search: circle centered at (11, 11) -> -0.79px high at 19px; x offset +0.44
- * - notes: dual bubbles centered as a block
- * - moon: crescent body (excluding star) centered at (11.87, 12.88) -> +0.7px low at 19px
- * - sun: circle centered at (12, 12)
- */
 const INK_OFF = {
   back: [0, -2.75],
-  settings: [0, 0],
   home: [0, 0.4],
+  settings: [0, 0],
   search: [0.44, -0.79],
   notes: [0, 0],
   moon: [0, 0.7],
@@ -31,7 +27,7 @@ const INK_OFF = {
 } as const;
 type InkKey = keyof typeof INK_OFF;
 
-export function Ink({ k, children }: { k: InkKey; children: ReactNode }) {
+export function Ink({ k, children }: { k: InkKey; children: React.ReactNode }) {
   const [dx, dy] = INK_OFF[k];
   return <span style={{ display: "flex", transform: `translate(${-dx}px, ${-dy}px)` }}>{children}</span>;
 }
@@ -39,19 +35,13 @@ export function Ink({ k, children }: { k: InkKey; children: ReactNode }) {
 const PAIR_GAP = 16;
 const MOON_INK_W = 13.6;
 
-/** Aligns the right-hand secondary key (Search or Notes) so its ink sits PAIR_GAP left of the Moon/Sun ink. */
-export function rightSecondKey(size: number, inkW: number): CSSProperties {
+export function rightSecondKey(size: number, inkW: number): React.CSSProperties {
   const inkRightFromCellRight = (44 + MOON_INK_W) / 2 + PAIR_GAP - (44 - SECOND_KEY_IN);
-  return {
-    marginRight: -SECOND_KEY_IN,
-    justifyContent: "flex-end",
-    paddingRight: inkRightFromCellRight - (size - inkW) / 2,
-  };
+  return { marginRight: -SECOND_KEY_IN, justifyContent: "flex-end", paddingRight: inkRightFromCellRight - (size - inkW) / 2 };
 }
 
 export const SECOND_ICON = { size: 19, search: 13.9, notes: 14.25 } as const;
 
-/** Custom Audimus sun glyph (larger core + longer rays, drawn at 21px with compensated stroke width). */
 const UA_SUN = (() => {
   const ray = (deg: number) => {
     const r = (deg * Math.PI) / 180;
@@ -74,17 +64,7 @@ export function NightKey() {
       className="ua-top-btn"
     >
       <Ink k={night ? "sun" : "moon"}>
-        <svg
-          width={g.size}
-          height={g.size}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke={UA.ink}
-          strokeWidth={g.stroke}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
+        <svg width={g.size} height={g.size} viewBox="0 0 24 24" fill="none" stroke={UA.ink} strokeWidth={g.stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d={night ? UA_SUN : NIGHT_MOON} />
         </svg>
       </Ink>
@@ -92,24 +72,10 @@ export function NightKey() {
   );
 }
 
-export function LeftKeys({
-  level,
-  onBack,
-  onHome,
-}: {
-  level: "first" | "second";
-  onBack: () => void;
-  onHome?: () => void;
-}) {
+export function LeftKeys({ level, onBack }: { level: "first" | "second"; onBack: () => void }) {
   return (
     <div data-cp-group="off" style={{ display: "flex", flexDirection: "row", alignItems: "center" }}>
-      <button
-        type="button"
-        aria-label="返回"
-        onClick={onBack}
-        className="ua-top-btn"
-        style={{ justifyContent: "flex-start", paddingLeft: 10, color: UA.ink }}
-      >
+      <button type="button" aria-label="返回" onClick={onBack} className="ua-top-btn" style={{ justifyContent: "flex-start", paddingLeft: 10, color: UA.ink }}>
         {level === "second" ? (
           <Ink k="back">
             <BackGlyph level="second" />
@@ -118,19 +84,17 @@ export function LeftKeys({
           <BackGlyph level={level} />
         )}
       </button>
-      {onHome && (
-        <button
-          type="button"
-          aria-label="回首页"
-          onClick={onHome}
-          className="ua-top-btn"
-          style={{ justifyContent: "flex-start", paddingLeft: 9, marginLeft: -SECOND_KEY_IN }}
-        >
-          <Ink k="home">
-            <HomeIcon size={19} color={UA.ink} />
-          </Ink>
-        </button>
-      )}
+      <button
+        type="button"
+        aria-label="回首页"
+        onClick={() => goHome()}
+        className="ua-top-btn"
+        style={{ justifyContent: "flex-start", paddingLeft: 9, marginLeft: -SECOND_KEY_IN }}
+      >
+        <Ink k="home">
+          <HomeIcon size={19} color={UA.ink} />
+        </Ink>
+      </button>
     </div>
   );
 }
@@ -139,13 +103,7 @@ export function RightKeys({ onSearch }: { onSearch?: () => void }) {
   return (
     <div data-cp-group="off" style={{ display: "flex", flexDirection: "row", alignItems: "center" }}>
       {onSearch && (
-        <button
-          type="button"
-          aria-label="搜索"
-          onClick={onSearch}
-          className="ua-top-btn"
-          style={rightSecondKey(SECOND_ICON.size, SECOND_ICON.search)}
-        >
+        <button type="button" aria-label="搜索" onClick={onSearch} className="ua-top-btn" style={rightSecondKey(SECOND_ICON.size, SECOND_ICON.search)}>
           <Ink k="search">
             <SearchIcon size={SECOND_ICON.size} color={UA.ink} />
           </Ink>
@@ -156,14 +114,8 @@ export function RightKeys({ onSearch }: { onSearch?: () => void }) {
   );
 }
 
-/** Top keys on the Home screen: Settings on the left, Search + Day/Night on the right. */
-export function HomeTopKeys({
-  onOpenSettings,
-  onSearch,
-}: {
-  onOpenSettings: () => void;
-  onSearch: () => void;
-}) {
+/** Home page: settings where other pages have the back key, search + day / night on the right. */
+export function HomeTopKeys({ onOpenSettings, onSearch }: { onOpenSettings: () => void; onSearch: () => void }) {
   return (
     <>
       <div data-cp-group="off" style={{ position: "absolute", left: 16 - RIGHT_KEYS_NUDGE, top: TOP_KEYS_TOP, zIndex: 2 }}>
@@ -180,27 +132,10 @@ export function HomeTopKeys({
   );
 }
 
-export function RowKeys({
-  onBack,
-  onHome,
-  right,
-}: {
-  onBack: () => void;
-  onHome?: () => void;
-  right?: ReactNode;
-}) {
+export function RowKeys({ onBack, right }: { onBack: () => void; right?: React.ReactNode }) {
   return (
-    <div
-      data-cp-group="off"
-      style={{
-        flex: "none",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        padding: `${TOP_KEYS_TOP} 16px 0`,
-      }}
-    >
-      <LeftKeys level="second" onBack={onBack} {...(onHome ? { onHome } : {})} />
+    <div data-cp-group="off" style={{ flex: "none", display: "flex", justifyContent: "space-between", alignItems: "center", padding: `${TOP_KEYS_TOP} 16px 0` }}>
+      <LeftKeys level="second" onBack={onBack} />
       <div style={{ display: "flex", alignItems: "center", marginRight: -RIGHT_KEYS_NUDGE }}>
         {right}
         <NightKey />
@@ -209,21 +144,11 @@ export function RowKeys({
   );
 }
 
-export function TopKeys({
-  level,
-  onBack,
-  onHome,
-  onSearch,
-}: {
-  level: "first" | "second";
-  onBack: () => void;
-  onHome?: () => void;
-  onSearch?: () => void;
-}) {
+export function TopKeys({ level, onBack, onSearch }: { level: "first" | "second"; onBack: () => void; onSearch?: () => void }) {
   return (
     <>
       <div data-cp-group="off" style={{ position: "absolute", left: 16, top: TOP_KEYS_TOP, zIndex: 2 }}>
-        <LeftKeys level={level} onBack={onBack} {...(onHome ? { onHome } : {})} />
+        <LeftKeys level={level} onBack={onBack} />
       </div>
       <div data-cp-group="off" style={{ position: "absolute", right: 16 - RIGHT_KEYS_NUDGE, top: TOP_KEYS_TOP, zIndex: 2 }}>
         <RightKeys {...(onSearch ? { onSearch } : {})} />

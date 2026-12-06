@@ -13,12 +13,12 @@ import type {
   SingerInfo,
   Song,
   StatsData,
-  StatsGroup,
   StatsItem,
+  StatsGroup,
   StatsRange,
 } from "../../lib/una-aure/types.ts";
-import { UA, UA_GLASS, UA_PILL, UA_ROW_ICON, UA_ROW_KEY } from "./look.ts";
 import { Mid } from "./mid-text.tsx";
+import { UA, UA_GLASS, UA_PILL, UA_ROW_ICON, UA_ROW_KEY } from "./look.ts";
 import { searchWithin, type SearchPool } from "./search-within.ts";
 import { HomeTopKeys, LeftKeys, NightKey, TOP_KEYS_TOP, TopKeys } from "./top-keys.tsx";
 import {
@@ -40,21 +40,9 @@ import {
 } from "./una-icons.tsx";
 
 const PILL_FONT = "13px/1 var(--font-song)";
-const TEXT_RISE = 0.7;
-const STATS_WORD_DOWN: CSSProperties = { transform: "translateY(1.63px)" };
-
-const SingerChevron = () => (
-  <span style={{ flex: "none", display: "flex", transform: `translateY(-${TEXT_RISE}px)` }}>
-    <ChevronRightIcon size={14} color={UA.tag} />
-  </span>
-);
 
 function EmptyNote({ text }: { text: string }) {
-  return (
-    <div style={{ padding: "28px 0 0", textAlign: "center", font: "11px/1.4 var(--font-wenkai)", color: UA.soft }}>
-      {text}
-    </div>
-  );
+  return <div style={{ padding: "28px 0 0", textAlign: "center", font: "11px/1.4 var(--font-wenkai)", color: UA.soft }}>{text}</div>;
 }
 
 function coverS(album: string): string {
@@ -62,7 +50,7 @@ function coverS(album: string): string {
 }
 
 const warmed = new Set<string>();
-export function warmCovers(songs: readonly Song[] | undefined, n = 10): void {
+export function warmCovers(songs: readonly Song[] | undefined, n = 10) {
   if (!songs || typeof window === "undefined") return;
   for (const song of songs.slice(0, n)) {
     const url = coverS(song.album);
@@ -99,10 +87,17 @@ export function CoverImg({ src, referrer }: { src: string; referrer?: boolean })
   );
 }
 
+const TEXT_RISE = 0.7;
+const SingerChevron = () => (
+  <span style={{ flex: "none", display: "flex", transform: `translateY(-${TEXT_RISE}px)` }}>
+    <ChevronRightIcon size={14} color={UA.tag} />
+  </span>
+);
+
 function PlayAllButton({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" className="ua-water" onClick={onClick} style={{ height: 32, gap: 5, paddingLeft: 12 }}>
-      <span style={{ display: "flex", marginLeft: 1 }}>
+      <span style={{ display: "flex", marginLeft: 1, transform: "translateY(-0.8px)" }}>
         <PlayIcon size={15} color={UA.ink} />
       </span>
       <span>全部播放</span>
@@ -110,15 +105,7 @@ function PlayAllButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function RowKeys({
-  song,
-  onNextUp,
-  onMore,
-}: {
-  song: Song;
-  onNextUp?: (song: Song) => void;
-  onMore: (song: Song) => void;
-}) {
+function RowKeys({ song, onNextUp, onMore }: { song: Song; onNextUp?: (song: Song) => void; onMore: (song: Song) => void }) {
   return (
     <span style={{ flex: "none", display: "flex", alignItems: "center", marginRight: -6 }}>
       {onNextUp && (
@@ -136,7 +123,7 @@ function RowKeys({
 export type UnaRoute =
   | { kind: "home" }
   | { kind: "player" }
-  | { kind: "lyrics"; pick?: boolean; focusAt?: number }
+  | { kind: "lyrics";  pick?: boolean; focusAt?: number }
   | { kind: "recent" }
   | { kind: "liked"; tab?: LikedTab }
   | { kind: "his-keep" }
@@ -159,26 +146,19 @@ export function SubTopBar({
   title,
   sub,
   onBack,
-  onHome,
   onSearch,
 }: {
   title: string;
   sub?: string;
   onBack: () => void;
-  onHome?: () => void;
   onSearch?: () => void;
 }) {
   return (
     <div style={{ position: "relative", padding: "calc(8px + env(safe-area-inset-top)) 16px 10px", flex: "none" }}>
-      <TopKeys
-        level="second"
-        onBack={onBack}
-        {...(onHome ? { onHome } : {})}
-        {...(onSearch ? { onSearch } : {})}
-      />
+      <TopKeys level="second" onBack={onBack} {...(onSearch ? { onSearch } : {})} />
       <div style={{ textAlign: "center", paddingTop: 6, paddingLeft: 48, paddingRight: 48, minHeight: 82 }}>
         <h1 style={{ margin: 0, padding: "0 32px", ...titleType("sub"), color: UA.ink }}>{title}</h1>
-        {sub && <div style={{ marginTop: 10, fontSize: 10.5, lineHeight: 1.9, color: UA.soft }}>{sub}</div>}
+        {sub && <div style={{ marginTop: 10, fontSize: 10.5, lineHeight: 1.9, color: UA.soft }}><Mid>{sub}</Mid></div>}
       </div>
     </div>
   );
@@ -220,7 +200,8 @@ export function HomeView({
   const icon = { size: 18, color: UA.ink };
   const rows: {
     key: string;
-    icon: ReactNode;
+    icon: React.ReactNode;
+    lift: number;
     label: string;
     right: string;
     route: UnaRoute;
@@ -229,51 +210,22 @@ export function HomeView({
     {
       key: "recent",
       icon: <ClockIcon {...icon} />,
+      lift: 0.7,
       label: "最近播放",
       right: latest ? `${latest.title} · ${latest.artist}` : count(home?.recent.length),
       route: { kind: "recent" },
       truncateRight: Boolean(latest),
     },
-    {
-      key: "liked",
-      icon: <HeartIcon {...icon} scale={0.82} />,
-      label: "我的收藏",
-      right: likedCount !== null ? String(likedCount) : "",
-      route: { kind: "liked" },
-    },
-    { key: "daily", icon: <DailyIcon {...icon} />, label: "今日推荐", right: "30", route: { kind: "daily" } },
-    {
-      key: "playlists",
-      icon: <DiscIcon {...icon} />,
-      label: "歌单",
-      right: playlistsCount !== null ? String(playlistsCount) : "",
-      route: { kind: "playlists" },
-    },
-    {
-      key: "singers",
-      icon: <SingerIcon {...icon} />,
-      label: "关注歌手",
-      right: singersCount !== null ? String(singersCount) : "",
-      route: { kind: "singers" },
-    },
-    { key: "korea", icon: <RiseIcon {...icon} />, label: "韩国榜", right: koreaPeriod, route: { kind: "korea" } },
-    { key: "ours", icon: <NoteBubblesIcon {...icon} />, label: "回声", right: count(home?.ours.length), route: { kind: "ours" } },
-    { key: "sealed", icon: <EnvelopeIcon {...icon} />, label: "分享", right: count(home?.sealed), route: { kind: "sealed" } },
-    {
-      key: "his",
-      icon: <SmallHeadphonesIcon {...icon} />,
-      label: `${names.aiName}听过的`,
-      right: count(home?.hisListened.length),
-      route: { kind: "his" },
-    },
-    {
-      key: "his-keep",
-      icon: <BookmarkHeartIcon {...icon} />,
-      label: `${names.aiName}的收藏`,
-      right: count(home?.hisKeep.length),
-      route: { kind: "his-keep" },
-    },
-    { key: "stats", icon: <StatsIcon {...icon} />, label: "听歌详情", right: home ? `${home.statsHours}h` : "", route: { kind: "stats" } },
+    { key: "liked", icon: <HeartIcon {...icon} scale={0.82} />, lift: 0.55, label: "我的收藏", right: likedCount !== null ? String(likedCount) : "", route: { kind: "liked" } },
+    { key: "daily", icon: <DailyIcon {...icon} />, lift: 0.4, label: "今日推荐", right: "30", route: { kind: "daily" } },
+    { key: "playlists", icon: <DiscIcon {...icon} />, lift: 0.7, label: "歌单", right: playlistsCount !== null ? String(playlistsCount) : "", route: { kind: "playlists" } },
+    { key: "singers", icon: <SingerIcon {...icon} />, lift: 0.9, label: "关注歌手", right: singersCount !== null ? String(singersCount) : "", route: { kind: "singers" } },
+    { key: "korea", icon: <RiseIcon {...icon} />, lift: 1.05, label: "韩国榜", right: koreaPeriod, route: { kind: "korea" } },
+    { key: "ours", icon: <NoteBubblesIcon {...icon} />, lift: 0.7, label: "回声", right: count(home?.ours.length), route: { kind: "ours" } },
+    { key: "sealed", icon: <EnvelopeIcon {...icon} />, lift: 0.75, label: "分享", right: count(home?.sealed), route: { kind: "sealed" } },
+    { key: "his", icon: <SmallHeadphonesIcon {...icon} />, lift: 1.45, label: `${names.aiName}听过的`, right: count(home?.hisListened.length), route: { kind: "his" } },
+    { key: "his-keep", icon: <BookmarkHeartIcon {...icon} />, lift: 0.7, label: `${names.aiName}的收藏`, right: count(home?.hisKeep.length), route: { kind: "his-keep" } },
+    { key: "stats", icon: <StatsIcon {...icon} />, lift: 2.2, label: "听歌详情", right: home ? `${home.statsHours}h` : "", route: { kind: "stats" } },
   ];
 
   const needLogin = expired;
@@ -281,36 +233,13 @@ export function HomeView({
   const hisListening = live?.hisListening ?? null;
 
   return (
-    <div
-      className="ua-scroll"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        paddingBottom: `calc(${20 + 62}px + env(safe-area-inset-bottom))`,
-      }}
-    >
-      <div style={{ flex: "none", position: "relative", padding: "calc(8px + env(safe-area-inset-top)) 16px 0" }}>
+    <div className="ua-scroll" style={{ paddingBottom: `calc(${20 + 62 + HOME_GAP}px + env(safe-area-inset-bottom))` }}>
+      <div style={{ position: "relative", padding: "calc(8px + env(safe-area-inset-top)) 16px 0" }}>
         <HomeTopKeys onOpenSettings={onOpenSettings} onSearch={() => onNavigate({ kind: "search" })} />
         <div style={{ position: "relative", textAlign: "center", paddingTop: 6 }}>
           <h1 style={{ margin: 0, ...titleType("sub"), color: UA.ink }}>Audimus</h1>
           {(together || hisListening) && (
-            <div
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: "100%",
-                marginTop: 1,
-                fontSize: 10.5,
-                lineHeight: "20px",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                color: UA.soft,
-                display: "flex",
-                justifyContent: "center",
-                gap: 14,
-              }}
-            >
+            <div style={{ position: "absolute", left: 0, right: 0, top: "100%", marginTop: 1, fontSize: 10.5, lineHeight: "20px", whiteSpace: "nowrap", overflow: "hidden", color: UA.soft, display: "flex", justifyContent: "center", gap: 14 }}>
               {together && (
                 <span>
                   <span style={{ color: UA.ink }}>一起听</span>
@@ -320,8 +249,7 @@ export function HomeView({
               )}
               {hisListening && (
                 <span>
-                  {names.aiName}在听
-                  <span style={{ color: UA.tag, margin: "0 5px" }}>·</span>
+                  {names.aiName}在听<span style={{ color: UA.tag, margin: "0 5px" }}>·</span>
                   <Mid>{hisListening.title}</Mid>
                 </span>
               )}
@@ -330,7 +258,7 @@ export function HomeView({
         </div>
       </div>
 
-      <div style={{ margin: "auto 0", padding: "16px 26px", display: "flex", flexDirection: "column" }}>
+      <div style={{ padding: `${HOME_GAP}px 26px 0`, display: "flex", flexDirection: "column" }}>
         {rows.map((row) => (
           <button
             key={row.key}
@@ -349,7 +277,7 @@ export function HomeView({
               textAlign: "left",
             }}
           >
-            <span style={{ flex: "none", display: "flex" }}>{row.icon}</span>
+            <span style={{ flex: "none", display: "flex", transform: `translateY(-${row.lift}px)` }}>{row.icon}</span>
             <span style={{ flex: row.truncateRight ? "none" : 1, fontSize: 15 }}>{row.label}</span>
             {row.right && (
               <span
@@ -401,6 +329,7 @@ export function HomeView({
 
 const ROWS_FIRST = 60;
 const ROWS_MORE = 80;
+
 const PANE: CSSProperties = { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" };
 const paneOn = (on: boolean): CSSProperties => (on ? PANE : { display: "none" });
 
@@ -414,7 +343,6 @@ export const TrackListView = memo(function TrackListView({
   loading,
   failed,
   onBack,
-  onHome,
   onPick,
   onPlayAll,
   onNextUp,
@@ -433,7 +361,6 @@ export const TrackListView = memo(function TrackListView({
   oursItems?: OursItem[];
   loading?: boolean;
   onBack: () => void;
-  onHome?: () => void;
   onPick: (song: Song) => void;
   onPlayAll?: (list: Song[]) => void;
   onNextUp?: (song: Song) => void;
@@ -448,31 +375,19 @@ export const TrackListView = memo(function TrackListView({
   const [shown, setShown] = useState(ROWS_FIRST);
   const more = useRef<HTMLDivElement | null>(null);
   const hasMore = list.length > shown;
-
   useEffect(() => {
     const el = more.current;
     if (!el || !hasMore) return;
-    const io = new IntersectionObserver(
-      (hits) => {
-        if (hits.some((h) => h.isIntersecting)) setShown((n) => n + ROWS_MORE);
-      },
-      { root: el.closest(".ua-scroll"), rootMargin: "600px 0px" },
-    );
+    const io = new IntersectionObserver((hits) => {
+      if (hits.some((h) => h.isIntersecting)) setShown((n) => n + ROWS_MORE);
+    }, { root: el.closest(".ua-scroll"), rootMargin: "600px 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, [hasMore, shown]);
 
   return (
     <div style={bare ? PANE : { display: "flex", flexDirection: "column", height: "100%" }}>
-      {!bare && (
-        <SubTopBar
-          title={title}
-          sub={sub}
-          onBack={onBack}
-          {...(onHome ? { onHome } : {})}
-          {...(onSearch ? { onSearch } : {})}
-        />
-      )}
+      {!bare && <SubTopBar title={title} sub={sub} onBack={onBack} {...(onSearch ? { onSearch } : {})} />}
       <div className="ua-scroll" style={{ padding: "0 26px calc(104px + env(safe-area-inset-bottom))" }}>
         {onPlayAll && list.length > 0 && (
           <div style={{ marginTop: 6, marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -488,7 +403,10 @@ export const TrackListView = memo(function TrackListView({
             const coverUrl = coverS(song.album);
             const tagLine = tags && tags.length > 0 ? tags.join(" · ") : "";
             return (
-              <div key={`${song.mid}-${idx}`} style={{ height: tagLine ? 68 : 64, display: "flex", alignItems: "center", gap: 13 }}>
+              <div
+                key={`${song.mid}-${idx}`}
+                style={{ height: tagLine ? 68 : 64, display: "flex", alignItems: "center", gap: 13 }}
+              >
                 {rank && (
                   <div style={{ width: 20, textAlign: "center", flex: "none" }}>
                     <div style={{ fontSize: 14, lineHeight: 1, color: UA.soft }}>{rank.rank}</div>
@@ -549,7 +467,7 @@ export const TrackListView = memo(function TrackListView({
                         WebkitBoxOrient: "vertical",
                       }}
                     >
-                      {song.title}
+                      <Mid>{song.title}</Mid>
                     </div>
                     <div
                       style={{
@@ -563,7 +481,7 @@ export const TrackListView = memo(function TrackListView({
                         WebkitBoxOrient: "vertical",
                       }}
                     >
-                      {song.artist}
+                      <Mid>{song.artist}</Mid>
                     </div>
                     {tagLine && (
                       <div
@@ -579,7 +497,7 @@ export const TrackListView = memo(function TrackListView({
                           wordBreak: "break-all",
                         }}
                       >
-                        {tagLine}
+                        <Mid>{tagLine}</Mid>
                       </div>
                     )}
                   </div>
@@ -603,7 +521,6 @@ function TabbedPage<T extends string>({
   tab,
   onTab,
   onBack,
-  onHome,
   onSearch,
   children,
 }: {
@@ -615,18 +532,11 @@ function TabbedPage<T extends string>({
   tab: T;
   onTab: (tab: T) => void;
   onBack: () => void;
-  onHome?: () => void;
   children: ReactNode;
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <SubTopBar
-        title={title}
-        sub={sub}
-        onBack={onBack}
-        {...(onHome ? { onHome } : {})}
-        {...(onSearch ? { onSearch } : {})}
-      />
+      <SubTopBar title={title} sub={sub} onBack={onBack} {...(onSearch ? { onSearch } : {})} />
       <div style={{ flex: "none", display: "flex", padding: "0 26px 10px" }}>
         <PillPick label={label} options={tabs} value={tab} onPick={onTab} font={PILL_FONT} skin={UA_PILL} />
       </div>
@@ -640,37 +550,14 @@ function AlbumRow({ album, onOpen }: { album: AlbumInfo; onOpen: (a: AlbumInfo) 
     <button
       type="button"
       onClick={() => onOpen(album)}
-      style={{
-        width: "100%",
-        height: 62,
-        border: 0,
-        background: "none",
-        padding: 0,
-        display: "flex",
-        alignItems: "center",
-        gap: 13,
-        textAlign: "left",
-        color: UA.ink,
-        cursor: "pointer",
-      }}
+      style={{ width: "100%", height: 62, border: 0, background: "none", padding: 0, display: "flex", alignItems: "center", gap: 13, textAlign: "left", color: UA.ink, cursor: "pointer" }}
     >
       <div style={{ width: 48, height: 48, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
         <CoverImg src={coverS(album.mid)} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div
-          style={{
-            fontSize: 15,
-            overflow: "hidden",
-            display: "-webkit-box",
-            WebkitLineClamp: 1,
-            WebkitBoxOrient: "vertical",
-            wordBreak: "break-all",
-          }}
-        >
-          {album.name}
-        </div>
-        <div style={{ fontSize: 12, color: UA.soft }}>{album.artist}</div>
+        <div style={{ fontSize: 15, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}><Mid>{album.name}</Mid></div>
+        <div style={{ fontSize: 12, color: UA.soft }}><Mid>{album.artist}</Mid></div>
       </div>
       <ChevronRightIcon size={14} color={UA.tag} />
     </button>
@@ -699,7 +586,6 @@ export function LikedView({
   albumsFailed: boolean;
   onOpenAlbum: (a: AlbumInfo) => void;
   onBack: () => void;
-  onHome?: () => void;
   onPick: (song: Song) => void;
   onPlayAll: (list: Song[]) => void;
   onNextUp: (song: Song) => void;
@@ -718,16 +604,13 @@ export function LikedView({
       tab={tab}
       onTab={onTab}
       onBack={listProps.onBack}
-      {...(listProps.onHome ? { onHome: listProps.onHome } : {})}
     >
       <div style={paneOn(tab === "songs")}>
         <TrackListView bare title="Loved" songs={songs} {...listProps} />
       </div>
       <div style={paneOn(tab === "albums")}>
         <div className="ua-scroll" style={{ padding: "0 26px calc(104px + env(safe-area-inset-bottom))" }}>
-          {albums === null && !albumsFailed && (
-            <div style={{ padding: "24px 0", textAlign: "center", fontSize: 13, color: UA.soft }}>…</div>
-          )}
+          {albums === null && !albumsFailed && <div style={{ padding: "24px 0", textAlign: "center", fontSize: 13, color: UA.soft }}>…</div>}
           {albums === null && albumsFailed && <EmptyNote text="没取到，退出去再进来试试" />}
           {albums !== null && albums.length === 0 && <EmptyNote text="还没收藏专辑" />}
           {albums?.map((a) => <AlbumRow key={a.mid} album={a} onOpen={onOpenAlbum} />)}
@@ -745,7 +628,6 @@ export function PlaylistsView({
   tab,
   onTab,
   onBack,
-  onHome,
   onOpen,
   onSearch,
 }: {
@@ -755,7 +637,6 @@ export function PlaylistsView({
   tab: PlaylistsTab;
   onTab: (tab: PlaylistsTab) => void;
   onBack: () => void;
-  onHome?: () => void;
   onOpen: (p: PlaylistSummary) => void;
 }) {
   const groups = [
@@ -775,7 +656,6 @@ export function PlaylistsView({
       tab={tab}
       onTab={onTab}
       onBack={onBack}
-      {...(onHome ? { onHome } : {})}
       onSearch={onSearch}
     >
       {groups.map((g) => (
@@ -806,20 +686,10 @@ export function PlaylistsView({
                   {p.cover && <CoverImg src={p.cover} referrer />}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
-                    style={{
-                      fontSize: 15,
-                      lineHeight: 1.35,
-                      overflow: "hidden",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 1,
-                      WebkitBoxOrient: "vertical",
-                      wordBreak: "break-all",
-                    }}
-                  >
-                    {p.title}
+                  <div style={{ fontSize: 15, lineHeight: 1.35, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}>
+                    <Mid>{p.title}</Mid>
                   </div>
-                  <div style={{ fontSize: 12, lineHeight: 1.5, color: UA.soft }}>{p.count} 首</div>
+                  <div style={{ fontSize: 12, lineHeight: 1.5, color: UA.soft }}><Mid>{`${p.count} 首`}</Mid></div>
                 </div>
                 <span style={{ flex: "none", display: "flex" }}>
                   <ChevronRightIcon size={14} color={UA.tag} />
@@ -840,7 +710,6 @@ export function FollowedSingersView({
   loading,
   onLoadMore,
   onBack,
-  onHome,
   onOpenArtist,
   onSearch,
 }: {
@@ -851,18 +720,11 @@ export function FollowedSingersView({
   loading: boolean;
   onLoadMore: () => void;
   onBack: () => void;
-  onHome?: () => void;
   onOpenArtist: (s: SingerInfo) => void;
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <SubTopBar
-        title="Artists"
-        sub={total > 0 ? `关注的歌手 · ${total}` : "关注的歌手"}
-        onBack={onBack}
-        {...(onHome ? { onHome } : {})}
-        onSearch={onSearch}
-      />
+      <SubTopBar title="Artists" sub={total > 0 ? `关注的歌手 · ${total}` : "关注的歌手"} onBack={onBack} onSearch={onSearch} />
       <div className="ua-scroll" style={{ padding: "8px 26px calc(104px + env(safe-area-inset-bottom))" }}>
         {singers.map((sg) => (
           <button
@@ -886,21 +748,10 @@ export function FollowedSingersView({
             <div style={{ width: 48, height: 48, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
               <CoverImg src={singerS(sg.mid)} />
             </div>
-            <div
-              style={{
-                flex: 1,
-                minWidth: 0,
-                fontSize: 15,
-                overflow: "hidden",
-                display: "-webkit-box",
-                WebkitLineClamp: 1,
-                WebkitBoxOrient: "vertical",
-                wordBreak: "break-all",
-              }}
-            >
-              {sg.name}
+            <div style={{ flex: 1, minWidth: 0, fontSize: 15, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}>
+              <Mid>{sg.name}</Mid>
             </div>
-            <ChevronRightIcon size={14} color={UA.tag} />
+            <SingerChevron />
           </button>
         ))}
         {hasMore && (
@@ -915,16 +766,12 @@ export function FollowedSingersView({
   );
 }
 
-const singerSeen = new Map<
-  string,
-  { name: string; following: boolean; albums: AlbumInfo[]; songs: Song[]; totalSongs: number }
->();
+const singerSeen = new Map<string, { name: string; following: boolean; albums: AlbumInfo[]; songs: Song[]; totalSongs: number }>();
 
 export function ArtistView({
   mid,
   initialName,
   onBack,
-  onHome,
   onPick,
   onPlayAll,
   onOpenAlbum,
@@ -935,7 +782,6 @@ export function ArtistView({
   mid: string;
   initialName?: string;
   onBack: () => void;
-  onHome?: () => void;
   onPick: (song: Song) => void;
   onPlayAll: (songs: Song[]) => void;
   onOpenAlbum: (alb: AlbumInfo) => void;
@@ -956,7 +802,6 @@ export function ArtistView({
   const [shownOrder, setShownOrder] = useState<"hot" | "new" | null>(seen ? "hot" : null);
   const orderRef = useRef(order);
   const followSeqRef = useRef(0);
-
   useEffect(() => {
     orderRef.current = order;
   }, [order]);
@@ -967,13 +812,7 @@ export function ArtistView({
     const run = async () => {
       const r = await window.fetch(`/api/una-aure?op=singer&mid=${encodeURIComponent(mid)}&order=hot`);
       if (!r.ok) throw Error("singer");
-      const d = (await r.json()) as {
-        info?: SingerInfo;
-        songs?: Song[];
-        totalSongs?: number;
-        albums?: AlbumInfo[];
-        following?: boolean;
-      };
+      const d = (await r.json()) as { info?: SingerInfo; songs?: Song[]; totalSongs?: number; albums?: AlbumInfo[]; following?: boolean };
       const touched = followSeqRef.current > 0;
       const prev = singerSeen.get(mid);
       singerSeen.set(mid, {
@@ -1022,14 +861,13 @@ export function ArtistView({
       alive = false;
     };
   }, [mid, order, shownOrder]);
-
   const switching = shownOrder !== null && shownOrder !== order;
+
   const avatarUrl = `/api/una-aure?op=cover&type=singer&id=${encodeURIComponent(mid)}`;
   const setSeenFollow = (on: boolean) => {
     const prev = singerSeen.get(mid);
     if (prev) singerSeen.set(mid, { ...prev, following: on });
   };
-
   const handleFollowClick = async () => {
     if (!onToggleFollow) return;
     const nextOn = !following;
@@ -1046,7 +884,7 @@ export function ArtistView({
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       <div style={{ position: "relative", height: "calc(96px + env(safe-area-inset-top))", flex: "none" }}>
-        <TopKeys level="second" onBack={onBack} {...(onHome ? { onHome } : {})} />
+        <TopKeys level="second" onBack={onBack} />
       </div>
       <div className="ua-scroll" style={{ padding: "0 26px calc(104px + env(safe-area-inset-bottom))" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -1085,15 +923,7 @@ export function ArtistView({
                   role="radio"
                   aria-checked={order === o}
                   onClick={() => setOrder(o)}
-                  style={{
-                    height: 30,
-                    border: 0,
-                    background: "none",
-                    padding: "0 6px",
-                    fontSize: 12.5,
-                    color: order === o ? UA.ink : UA.tag,
-                    cursor: "pointer",
-                  }}
+                  style={{ height: 30, border: 0, background: "none", padding: "0 6px", fontSize: 12.5, color: order === o ? UA.ink : UA.tag, cursor: "pointer" }}
                 >
                   {o === "hot" ? "热门" : "最新"}
                 </button>
@@ -1103,116 +933,57 @@ export function ArtistView({
         </div>
 
         <div style={{ display: tab === "songs" ? "block" : "none", opacity: switching ? 0.45 : 1, transition: "opacity .2s" }}>
-          <div style={{ marginTop: 16, marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <PlayAllButton onClick={() => songs.length > 0 && onPlayAll(songs)} />
-            <span style={{ fontFamily: "var(--font-latin)", fontSize: 12, color: UA.soft }}>{totalSongs}</span>
-          </div>
-          {loading && <div style={{ padding: "20px 0", textAlign: "center", color: UA.soft, fontSize: 13 }}>…</div>}
-          {!loading && failed && songs.length === 0 && <EmptyNote text="没取到，退出去再进来试试" />}
-          {songs.map((s) => {
-            const cover = s.album ? `/api/una-aure?op=cover&size=s&id=${encodeURIComponent(s.album)}` : "";
-            return (
-              <div key={s.mid} style={{ height: 62, display: "flex", alignItems: "center", gap: 13 }}>
-                <button
-                  type="button"
-                  onClick={() => onPick(s)}
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    height: "100%",
-                    border: 0,
-                    background: "none",
-                    padding: 0,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 13,
-                    textAlign: "left",
-                    color: UA.ink,
-                    cursor: "pointer",
-                  }}
-                >
-                  <div style={{ width: 48, height: 48, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
-                    <CoverImg src={cover} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 15,
-                        lineHeight: 1.35,
-                        overflow: "hidden",
-                        display: "-webkit-box",
-                        WebkitLineClamp: 1,
-                        WebkitBoxOrient: "vertical",
-                        wordBreak: "break-all",
-                      }}
-                    >
-                      {s.title}
+            <div style={{ marginTop: 16, marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <PlayAllButton onClick={() => songs.length > 0 && onPlayAll(songs)} />
+              <span style={{ fontFamily: "var(--font-latin)", fontSize: 12, color: UA.soft }}>
+                {totalSongs}
+              </span>
+            </div>
+            {loading && <div style={{ padding: "20px 0", textAlign: "center", color: UA.soft, fontSize: 13 }}>…</div>}
+            {!loading && failed && songs.length === 0 && <EmptyNote text="没取到，退出去再进来试试" />}
+            {songs.map((s) => {
+              const cover = s.album ? `/api/una-aure?op=cover&size=s&id=${encodeURIComponent(s.album)}` : "";
+              return (
+                <div key={s.mid} style={{ height: 62, display: "flex", alignItems: "center", gap: 13 }}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(s)}
+                    style={{ flex: 1, minWidth: 0, height: "100%", border: 0, background: "none", padding: 0, display: "flex", alignItems: "center", gap: 13, textAlign: "left", color: UA.ink, cursor: "pointer" }}
+                  >
+                    <div style={{ width: 48, height: 48, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
+                      <CoverImg src={cover} />
                     </div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        lineHeight: 1.5,
-                        color: UA.soft,
-                        overflow: "hidden",
-                        display: "-webkit-box",
-                        WebkitLineClamp: 1,
-                        WebkitBoxOrient: "vertical",
-                        wordBreak: "break-all",
-                      }}
-                    >
-                      {s.albumName || s.artist}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 15, lineHeight: 1.35, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}><Mid>{s.title}</Mid></div>
+                      <div style={{ fontSize: 12, lineHeight: 1.5, color: UA.soft, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}>
+                        <Mid>{s.albumName || s.artist}</Mid>
+                      </div>
                     </div>
-                  </div>
-                </button>
-                <RowKeys song={s} onNextUp={onNextUp} onMore={onMore} />
-              </div>
-            );
-          })}
+                  </button>
+                  <RowKeys song={s} onNextUp={onNextUp} onMore={onMore} />
+                </div>
+              );
+            })}
         </div>
 
         <div style={{ marginTop: 14, display: tab === "albums" ? "flex" : "none", flexDirection: "column" }}>
-          {albums.map((alb) => (
-            <button
-              key={alb.mid}
-              type="button"
-              onClick={() => onOpenAlbum(alb)}
-              style={{
-                width: "100%",
-                height: 68,
-                border: 0,
-                background: "none",
-                padding: 0,
-                display: "flex",
-                alignItems: "center",
-                gap: 14,
-                textAlign: "left",
-                color: UA.ink,
-                cursor: "pointer",
-              }}
-            >
-              <div style={{ width: 52, height: 52, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
-                <CoverImg src={coverS(alb.mid)} />
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  style={{
-                    fontSize: 15,
-                    overflow: "hidden",
-                    display: "-webkit-box",
-                    WebkitLineClamp: 1,
-                    WebkitBoxOrient: "vertical",
-                    wordBreak: "break-all",
-                  }}
-                >
-                  {alb.name}
+            {albums.map((alb) => (
+              <button
+                key={alb.mid}
+                type="button"
+                onClick={() => onOpenAlbum(alb)}
+                style={{ width: "100%", height: 68, border: 0, background: "none", padding: 0, display: "flex", alignItems: "center", gap: 14, textAlign: "left", color: UA.ink, cursor: "pointer" }}
+              >
+                <div style={{ width: 52, height: 52, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
+                  <CoverImg src={coverS(alb.mid)} />
                 </div>
-                <div style={{ fontSize: 12, color: UA.soft, marginTop: 2 }}>
-                  {[alb.publishDate, alb.albumType === "Single" ? "单曲" : alb.albumType].filter(Boolean).join(" · ")}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 15, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}><Mid>{alb.name}</Mid></div>
+                  <div style={{ fontSize: 12, color: UA.soft, marginTop: 2 }}><Mid>{[alb.publishDate, alb.albumType === "Single" ? "单曲" : alb.albumType].filter(Boolean).join(" · ")}</Mid></div>
                 </div>
-              </div>
-              <ChevronRightIcon size={14} color={UA.tag} />
-            </button>
-          ))}
+                <ChevronRightIcon size={14} color={UA.tag} />
+              </button>
+            ))}
         </div>
       </div>
     </div>
@@ -1220,32 +991,12 @@ export function ArtistView({
 }
 
 export type UnaSearchKind = "song" | "singer" | "album" | "playlist";
-export type SearchWithin =
-  | "recent"
-  | "liked"
-  | "his-keep"
-  | "daily"
-  | "singers"
-  | "playlists-own"
-  | "playlists-fav"
-  | "korea"
-  | "ours"
-  | "his"
-  | "sealed";
-
+export type SearchWithin = "recent" | "liked" | "his-keep" | "daily" | "singers" | "playlists-own" | "playlists-fav" | "korea" | "ours" | "his" | "sealed";
 type SearchKind = UnaSearchKind;
-type SearchMemo = {
-  draft: string;
-  kind: SearchKind;
-  songs: Song[];
-  singers: SingerInfo[];
-  albums: AlbumInfo[];
-  lists: PlaylistSummary[];
-};
-
+type SearchMemo = { draft: string; kind: SearchKind; songs: Song[]; singers: SingerInfo[]; albums: AlbumInfo[]; lists: PlaylistSummary[] };
 const EMPTY_SEARCH: SearchMemo = { draft: "", kind: "song", songs: [], singers: [], albums: [], lists: [] };
 let searchMemo: SearchMemo = EMPTY_SEARCH;
-export function resetUnaSearch(kind: SearchKind = "song"): void {
+export function resetUnaSearch(kind: SearchKind = "song") {
   searchMemo = { ...EMPTY_SEARCH, kind };
 }
 
@@ -1253,7 +1004,6 @@ export function SearchView({
   only,
   pool,
   onBack,
-  onHome,
   onPick,
   onOpenArtist,
   onOpenAlbum,
@@ -1264,7 +1014,6 @@ export function SearchView({
   only?: SearchKind;
   pool?: SearchPool | null;
   onBack: () => void;
-  onHome?: () => void;
   onPick: (s: Song) => void;
   onOpenArtist: (s: SingerInfo) => void;
   onOpenAlbum: (a: AlbumInfo) => void;
@@ -1312,25 +1061,13 @@ export function SearchView({
     try {
       const r = await window.fetch(`/api/una-aure?op=search&kind=${k}&q=${encodeURIComponent(q.trim())}`);
       if (!r.ok) throw Error("search");
-      const d = (await r.json()) as {
-        songs?: Song[];
-        singers?: SingerInfo[];
-        albums?: AlbumInfo[];
-        playlists?: PlaylistSummary[];
-      };
+      const d = (await r.json()) as { songs?: Song[]; singers?: SingerInfo[]; albums?: AlbumInfo[]; playlists?: PlaylistSummary[] };
       if (seq !== seqRef.current) return;
       setSongs(d.songs || []);
       setSingers(d.singers || []);
       setAlbums(d.albums || []);
       setLists(d.playlists || []);
-      searchMemo = {
-        draft: q,
-        kind: k,
-        songs: d.songs || [],
-        singers: d.singers || [],
-        albums: d.albums || [],
-        lists: d.playlists || [],
-      };
+      searchMemo = { draft: q, kind: k, songs: d.songs || [], singers: d.singers || [], albums: d.albums || [], lists: d.playlists || [] };
     } catch {
       if (seq === seqRef.current) setFailed(true);
     } finally {
@@ -1341,7 +1078,6 @@ export function SearchView({
   const queryNow = find.query;
   useEffect(() => {
     if (pool !== undefined && queryNow) void runSearch(queryNow, kind);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pool]);
 
   function setKind(k: SearchKind) {
@@ -1355,61 +1091,49 @@ export function SearchView({
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       <div style={{ padding: `${TOP_KEYS_TOP} 16px 10px`, display: "flex", alignItems: "flex-start", gap: 4, flex: "none" }}>
-        <LeftKeys level="second" onBack={onBack} {...(onHome ? { onHome } : {})} />
+        <LeftKeys level="second" onBack={onBack} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              height: 44,
-              borderRadius: 22,
-              ...UA_GLASS,
-              padding: "0 14px 0 16px",
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
+        <div
+          style={{
+            height: 44,
+            borderRadius: 22,
+            ...UA_GLASS,
+            padding: "0 14px 0 16px",
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+          }}
+        >
+          <input
+            type="text"
+            value={find.draft}
+            onChange={(e) => {
+              find.setDraft(e.target.value);
+              searchMemo = { ...searchMemo, draft: e.target.value };
             }}
-          >
-            <input
-              type="text"
-              value={find.draft}
-              onChange={(e) => {
-                find.setDraft(e.target.value);
-                searchMemo = { ...searchMemo, draft: e.target.value };
-              }}
-              onKeyDown={searchOnEnter(find.go)}
-              enterKeyHint="search"
-              aria-label="想一起听的歌"
-              autoFocus={!memo.draft}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: 0,
-                outline: "none",
-                background: "transparent",
-                fontFamily: "var(--font-song)",
-                fontSize: 16,
-                color: UA.ink,
-                caretColor: UA.ink,
-              }}
-            />
-            <SearchKey filled={find.filled} onFind={find.go} onClear={find.clear} size={17} color={UA.soft} />
-          </div>
-          {!only && (
-            <div style={{ marginTop: 12, display: "flex" }}>
-              <PillPick
-                label="搜什么"
-                options={[
-                  { value: "song", label: "歌曲" },
-                  { value: "singer", label: "歌手" },
-                  { value: "album", label: "专辑" },
-                  { value: "playlist", label: "歌单" },
-                ]}
-                value={kind}
-                onPick={setKind}
-                font={PILL_FONT}
-                skin={UA_PILL}
-              />
-            </div>
-          )}
+            onKeyDown={searchOnEnter(find.go)}
+            enterKeyHint="search"
+            aria-label="想一起听的歌"
+            autoFocus={!memo.draft}
+            style={{ flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent", fontFamily: "var(--font-song)", fontSize: 16, color: UA.ink, caretColor: UA.ink }}
+          />
+          <SearchKey filled={find.filled} onFind={find.go} onClear={find.clear} size={17} color={UA.soft} />
+        </div>
+        {!only && <div style={{ marginTop: 12, display: "flex" }}>
+        <PillPick
+          label="搜什么"
+          options={[
+            { value: "song", label: "歌曲" },
+            { value: "singer", label: "歌手" },
+            { value: "album", label: "专辑" },
+            { value: "playlist", label: "歌单" },
+          ]}
+          value={kind}
+          onPick={setKind}
+          font={PILL_FONT}
+          skin={UA_PILL}
+        />
+        </div>}
         </div>
         <NightKey />
       </div>
@@ -1423,52 +1147,14 @@ export function SearchView({
               <button
                 type="button"
                 onClick={() => onPick(s)}
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  height: "100%",
-                  border: 0,
-                  background: "none",
-                  padding: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 13,
-                  textAlign: "left",
-                  color: UA.ink,
-                  cursor: "pointer",
-                }}
+                style={{ flex: 1, minWidth: 0, height: "100%", border: 0, background: "none", padding: 0, display: "flex", alignItems: "center", gap: 13, textAlign: "left", color: UA.ink, cursor: "pointer" }}
               >
                 <div style={{ width: 48, height: 48, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
                   <CoverImg src={coverS(s.album)} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
-                    style={{
-                      fontSize: 15,
-                      lineHeight: 1.35,
-                      overflow: "hidden",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 1,
-                      WebkitBoxOrient: "vertical",
-                      wordBreak: "break-all",
-                    }}
-                  >
-                    {s.title}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      lineHeight: 1.5,
-                      color: UA.soft,
-                      overflow: "hidden",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 1,
-                      WebkitBoxOrient: "vertical",
-                      wordBreak: "break-all",
-                    }}
-                  >
-                    {s.artist}
-                  </div>
+                  <div style={{ fontSize: 15, lineHeight: 1.35, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}><Mid>{s.title}</Mid></div>
+                  <div style={{ fontSize: 12, lineHeight: 1.5, color: UA.soft, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}><Mid>{s.artist}</Mid></div>
                 </div>
               </button>
               <RowKeys song={s} onNextUp={onNextUp} onMore={onMore} />
@@ -1481,19 +1167,7 @@ export function SearchView({
               key={sg.mid}
               type="button"
               onClick={() => onOpenArtist(sg)}
-              style={{
-                width: "100%",
-                height: 62,
-                border: 0,
-                background: "none",
-                padding: 0,
-                display: "flex",
-                alignItems: "center",
-                gap: 13,
-                textAlign: "left",
-                color: UA.ink,
-                cursor: "pointer",
-              }}
+              style={{ width: "100%", height: 62, border: 0, background: "none", padding: 0, display: "flex", alignItems: "center", gap: 13, textAlign: "left", color: UA.ink, cursor: "pointer" }}
             >
               <div style={{ width: 48, height: 48, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
                 <CoverImg src={singerS(sg.mid)} />
@@ -1511,37 +1185,14 @@ export function SearchView({
               key={pl.id}
               type="button"
               onClick={() => onOpenPlaylist(pl)}
-              style={{
-                width: "100%",
-                height: 62,
-                border: 0,
-                background: "none",
-                padding: 0,
-                display: "flex",
-                alignItems: "center",
-                gap: 13,
-                textAlign: "left",
-                color: UA.ink,
-                cursor: "pointer",
-              }}
+              style={{ width: "100%", height: 62, border: 0, background: "none", padding: 0, display: "flex", alignItems: "center", gap: 13, textAlign: "left", color: UA.ink, cursor: "pointer" }}
             >
               <div style={{ width: 48, height: 48, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
                 {pl.cover && <CoverImg src={pl.cover} referrer />}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  style={{
-                    fontSize: 15,
-                    overflow: "hidden",
-                    display: "-webkit-box",
-                    WebkitLineClamp: 1,
-                    WebkitBoxOrient: "vertical",
-                    wordBreak: "break-all",
-                  }}
-                >
-                  {pl.title}
-                </div>
-                {pl.count > 0 && <div style={{ fontSize: 12, color: UA.soft }}>{pl.count} 首</div>}
+                <div style={{ fontSize: 15, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}><Mid>{pl.title}</Mid></div>
+                {pl.count > 0 && <div style={{ fontSize: 12, color: UA.soft }}><Mid>{`${pl.count} 首`}</Mid></div>}
               </div>
               <ChevronRightIcon size={14} color={UA.tag} />
             </button>
@@ -1551,9 +1202,10 @@ export function SearchView({
   );
 }
 
+const STATS_WORD_DOWN: CSSProperties = { transform: "translateY(1.63px)" };
+
 export function StatsView({
   onBack,
-  onHome,
   onPick,
   onPlayAll,
   onNextUp,
@@ -1562,7 +1214,6 @@ export function StatsView({
   onOpenAlbum,
 }: {
   onBack: () => void;
-  onHome?: () => void;
   onPick: (song: Song) => void;
   onPlayAll: (songs: Song[]) => void;
   onNextUp: (song: Song) => void;
@@ -1577,8 +1228,7 @@ export function StatsView({
 
   useEffect(() => {
     let alive = true;
-    window
-      .fetch(`/api/una-aure?op=stats&range=${range}&group=${group}`)
+    window.fetch(`/api/una-aure?op=stats&range=${range}&group=${group}`)
       .then((r) => r.json())
       .then((d: StatsData) => {
         if (!alive) return;
@@ -1618,18 +1268,22 @@ export function StatsView({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <SubTopBar title="Listening" onBack={onBack} {...(onHome ? { onHome } : {})} />
+      <SubTopBar title="Listening" onBack={onBack} />
       <div className="ua-scroll" style={{ padding: "0 26px calc(104px + env(safe-area-inset-bottom))" }}>
         <div style={{ display: "flex", justifyContent: "center", alignItems: "center", marginTop: 0 }}>
           <span style={{ fontFamily: '"Playfair Display", var(--font-latin), serif', fontSize: 44, lineHeight: 1, color: UA.ink }}>
             {data.hours}
           </span>
-          <span style={{ fontFamily: "var(--font-latin)", fontSize: 14, color: UA.soft, marginLeft: 5, ...STATS_WORD_DOWN }}>hours</span>
+          <span style={{ fontFamily: "var(--font-latin)", fontSize: 14, color: UA.soft, marginLeft: 5, ...STATS_WORD_DOWN }}>
+            hours
+          </span>
           <span style={{ margin: "0 16px", color: UA.tag, transform: "translateY(2.25px)" }}>·</span>
           <span style={{ fontFamily: '"Playfair Display", var(--font-latin), serif', fontSize: 44, lineHeight: 1, color: UA.ink }}>
             {data.songs}
           </span>
-          <span style={{ fontFamily: "var(--font-latin)", fontSize: 14, color: UA.soft, marginLeft: 5, ...STATS_WORD_DOWN }}>songs</span>
+          <span style={{ fontFamily: "var(--font-latin)", fontSize: 14, color: UA.soft, marginLeft: 5, ...STATS_WORD_DOWN }}>
+            songs
+          </span>
         </div>
 
         <div style={{ marginTop: 30, display: "flex", justifyContent: "space-between", gap: 8 }}>
@@ -1680,12 +1334,7 @@ export function StatsView({
                 <div
                   key={item.key}
                   {...(open ? { role: "button", tabIndex: 0, onClick: open } : {})}
-                  style={{
-                    width: size,
-                    textAlign: "center",
-                    marginTop: rank === 1 ? 0 : rank === 2 ? 34 : 44,
-                    cursor: open ? "pointer" : undefined,
-                  }}
+                  style={{ width: size, textAlign: "center", marginTop: rank === 1 ? 0 : rank === 2 ? 34 : 44, cursor: open ? "pointer" : undefined }}
                 >
                   <div
                     style={{
@@ -1718,19 +1367,8 @@ export function StatsView({
                       {rank}
                     </div>
                   </div>
-                  <div
-                    style={{
-                      marginTop: 12,
-                      fontSize: rank === 1 ? 15 : 13.5,
-                      lineHeight: 1.3,
-                      overflow: "hidden",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 1,
-                      WebkitBoxOrient: "vertical",
-                      wordBreak: "break-all",
-                    }}
-                  >
-                    {item.name}
+                  <div style={{ marginTop: 12, fontSize: rank === 1 ? 15 : 13.5, lineHeight: 1.3, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}>
+                    <Mid>{item.name}</Mid>
                   </div>
                   <div style={{ fontFamily: '"Playfair Display", var(--font-latin), serif', fontSize: 12, color: UA.soft }}>
                     {item.count}
@@ -1751,21 +1389,7 @@ export function StatsView({
                   type="button"
                   disabled={!open}
                   onClick={open ?? undefined}
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    height: "100%",
-                    border: 0,
-                    background: "none",
-                    padding: 0,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 13,
-                    textAlign: "left",
-                    color: UA.ink,
-                    cursor: open ? "pointer" : "default",
-                    font: "inherit",
-                  }}
+                  style={{ flex: 1, minWidth: 0, height: "100%", border: 0, background: "none", padding: 0, display: "flex", alignItems: "center", gap: 13, textAlign: "left", color: UA.ink, cursor: open ? "pointer" : "default", font: "inherit" }}
                 >
                   <div style={{ width: 16, flex: "none", fontFamily: '"Playfair Display", var(--font-latin), serif', fontSize: 14, color: UA.soft, transform: "translateY(-1.05px)" }}>
                     {idx + 4}
@@ -1775,19 +1399,8 @@ export function StatsView({
                       <img src={imgUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                     )}
                   </div>
-                  <div
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      fontSize: 15,
-                      overflow: "hidden",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 1,
-                      WebkitBoxOrient: "vertical",
-                      wordBreak: "break-all",
-                    }}
-                  >
-                    {item.name}
+                  <div style={{ flex: 1, minWidth: 0, fontSize: 15, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}>
+                    <Mid>{item.name}</Mid>
                   </div>
                 </button>
                 {item.song && <RowKeys song={item.song} onNextUp={onNextUp} onMore={onMore} />}

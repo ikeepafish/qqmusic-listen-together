@@ -14,10 +14,8 @@ type PlayTraceRow = {
 
 export function DebugView({
   onBack,
-  onHome,
 }: {
   onBack: () => void;
-  onHome: () => void;
 }) {
   const [events, setEvents] = useState<PlayTraceRow[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -36,7 +34,7 @@ export function DebugView({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <SubTopBar title="Trace" sub="播放排查记录" onBack={onBack} onHome={onHome} />
+      <SubTopBar title="Trace" sub="播放排查记录" onBack={onBack} />
       <div
         className="ua-scroll"
         style={{

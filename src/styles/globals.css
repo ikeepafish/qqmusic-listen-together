@@ -25,6 +25,12 @@
 
 :root {
   --ua-cover: calc(100lvh + env(safe-area-inset-top, 0px));
+  --ua-petal: #fdf7f9;
+  --ua-water-soft: #8c707a;
+  --ua-water-ink-rgb: 76, 64, 69;
+  --ua-water-pink-rgb: 190, 132, 147;
+  --ua-water-bright-rgb: 215, 153, 171;
+  --ua-water-rose-rgb: 181, 119, 137;
   --ua-safe-top: env(safe-area-inset-top, 0px);
   --ua-safe-bottom: env(safe-area-inset-bottom, 0px);
   --ua-nav-inset: calc(var(--ua-safe-bottom) + 16px);

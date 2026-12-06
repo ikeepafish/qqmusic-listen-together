@@ -1,22 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { DROP_CLASS } from "../ui/water.ts";
 import { tick } from "../../lib/client/haptic.ts";
-import { formatNoteDay } from "../../lib/time.ts";
+import type { DisplayNames, EarSegment, EarStatus, Entry, Line, NoteEntry, NoteLine, PlayMode } from "../../lib/una-aure/types.ts";
 import { noteTimes } from "../../lib/una-aure/note-lines.ts";
-import type {
-  DisplayNames,
-  EarSegment,
-  EarStatus,
-  Entry,
-  Line,
-  NoteEntry,
-  NoteLine,
-  PlayMode,
-} from "../../lib/una-aure/types.ts";
+import { DROP_CLASS } from "../ui/water.ts";
+import { formatNoteDay } from "../../lib/time.ts";
+import { Mid } from "./mid-text.tsx";
 import { ClampText } from "./clamp-text.tsx";
 import { UA, UA_DROP, UA_GLASS, UA_HEART, UA_KNOB, UA_NOTE_INK, UA_NUMS as NUMS } from "./look.ts";
 import { lyricLines } from "./lyric-lines.ts";
-import { Mid } from "./mid-text.tsx";
 import { useAudioDur, usePos } from "./pos-store.ts";
 import { Ink, KEY_INK_RIGHT, rightSecondKey, RowKeys, SECOND_ICON } from "./top-keys.tsx";
 import {
@@ -76,7 +67,6 @@ function useScrub(dur: number, onSeek: (sec: number) => void) {
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
-          // Fallback to simple tap
         }
         setDrag(ratioAt(e) * dur);
       },
@@ -106,7 +96,6 @@ export function PlayerView({
   shares = 0,
   ear,
   onBack,
-  onHome,
   onOpenLyrics,
   onOpenNotes,
   onJumpNote,
@@ -129,7 +118,6 @@ export function PlayerView({
   shares?: number;
   ear: { status: EarStatus; segments: EarSegment[]; summary: string } | null;
   onBack: () => void;
-  onHome?: () => void;
   onOpenLyrics: () => void;
   onOpenNotes: () => void;
   onJumpNote: (stamp: number) => void;
@@ -188,362 +176,300 @@ export function PlayerView({
       onClick={() => modeMenu && setModeMenu(false)}
     >
       <div style={{ position: "relative", height: "100%", display: "flex", flexDirection: "column" }}>
-        <RowKeys onBack={onBack} {...(onHome ? { onHome } : {})} />
+      <RowKeys onBack={onBack} />
 
-        <button
-          type="button"
-          aria-label="看歌词"
-          onClick={onOpenLyrics}
-          style={{
-            flex: "none",
-            alignSelf: "center",
-            width: "min(calc(100% - 52px), 42vh)",
-            aspectRatio: "1",
-            marginTop: 8,
-            border: 0,
-            padding: 0,
-            borderRadius: 12,
-            overflow: "hidden",
-            background: UA.coverPh,
-            boxShadow: "0 18px 40px -20px rgba(0,0,0,.4)",
-            cursor: "pointer",
-          }}
-        >
-          {coverUrl && (
-            <img src={coverUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-          )}
-        </button>
+      <button
+        type="button"
+        aria-label="看歌词"
+        onClick={onOpenLyrics}
+        style={{
+          flex: "none",
+          alignSelf: "center",
+          width: "min(calc(100% - 52px), 42vh)",
+          aspectRatio: "1",
+          marginTop: 8,
+          border: 0,
+          padding: 0,
+          borderRadius: 12,
+          overflow: "hidden",
+          background: UA.coverPh,
+          boxShadow: "0 18px 40px -20px rgba(0,0,0,.4)",
+          cursor: "pointer",
+        }}
+      >
+        {coverUrl && (
+          <img src={coverUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+        )}
+      </button>
 
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            padding: "26px 26px calc(10px + env(safe-area-inset-bottom))",
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          <div style={{ textAlign: "center" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0,1fr) 44px", alignItems: "center", gap: 6, minHeight: 44 }}>
-              <span style={{ justifySelf: "start", fontSize: 11, lineHeight: 1, color: fgMid }}>
-                {entry.by === "他" ? `${names.aiName}点的` : ""}
-              </span>
-              <span
-                style={{
-                  fontSize: 24,
-                  fontWeight: 600,
-                  lineHeight: 1.25,
-                  overflow: "hidden",
-                  display: "-webkit-box",
-                  WebkitLineClamp: 1,
-                  WebkitBoxOrient: "vertical",
-                  wordBreak: "break-all",
-                }}
-              >
-                <Mid>{entry.song.title}</Mid>
-              </span>
-              <button
-                type="button"
-                aria-label="红心"
-                onClick={onToggleLike}
-                style={{
-                  justifySelf: "end",
-                  width: 44,
-                  height: 44,
-                  marginRight: -11,
-                  border: 0,
-                  background: "none",
-                  padding: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-              >
-                <HeartIcon size={22} color={liked ? UA_HEART : fg} fill={liked} />
-              </button>
-            </div>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          padding: "26px 26px calc(10px + env(safe-area-inset-bottom))",
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        <div style={{ textAlign: "center" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0,1fr) 44px", alignItems: "center", gap: 6, minHeight: 44 }}>
+            <span style={{ justifySelf: "start", fontSize: 11, lineHeight: 1, color: fgMid }}>{entry.by === "他" ? `${names.aiName}点的` : ""}</span>
+            <span
+              style={{
+                fontSize: 24,
+                fontWeight: 600,
+                lineHeight: 1.25,
+                overflow: "hidden",
+                display: "-webkit-box",
+                WebkitLineClamp: 1,
+                WebkitBoxOrient: "vertical",
+                wordBreak: "break-all",
+              }}
+            >
+              <Mid>{entry.song.title}</Mid>
+            </span>
             <button
               type="button"
-              disabled={!onOpenArtist || !entry.song.singerMid}
-              onClick={onOpenArtist}
+              aria-label="红心"
+              onClick={onToggleLike}
               style={{
-                marginTop: 10,
+                justifySelf: "end",
+                width: 44,
+                height: 44,
+                marginRight: -11,
                 border: 0,
                 background: "none",
                 padding: 0,
-                fontFamily: "var(--font-song)",
-                fontSize: 15,
-                lineHeight: 1.4,
-                color: fgMid,
-                cursor: onOpenArtist && entry.song.singerMid ? "pointer" : "default",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
               }}
             >
-              <Mid>{entry.song.artist}</Mid>
+              <HeartIcon size={22} color={liked ? UA_HEART : fg} fill={liked} />
             </button>
           </div>
+          <button
+            type="button"
+            disabled={!onOpenArtist || !entry.song.singerMid}
+            onClick={onOpenArtist}
+            style={{
+              marginTop: 10,
+              border: 0,
+              background: "none",
+              padding: 0,
+              fontFamily: "var(--font-song)",
+              fontSize: 15,
+              lineHeight: 1.4,
+              color: fgMid,
+              cursor: onOpenArtist && entry.song.singerMid ? "pointer" : "default",
+            }}
+          >
+            <Mid>{entry.song.artist}</Mid>
+          </button>
+        </div>
 
-          <div style={{ marginTop: 21 }}>
-            <div
-              role="slider"
-              aria-label="进度"
-              aria-valuemin={0}
-              aria-valuemax={dur}
-              aria-valuenow={Math.floor(pos)}
-              tabIndex={0}
-              {...scrub.handlers}
-              style={{ padding: "10px 0 8px", cursor: "pointer", touchAction: "none" }}
-            >
-              <div style={{ position: "relative", height: 2, borderRadius: 2, background: trackBg }}>
-                <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${pct}%`, borderRadius: 2, background: fg }} />
-                <div
+        <div style={{ marginTop: 21 }}>
+          <div
+            role="slider"
+            aria-label="进度"
+            aria-valuemin={0}
+            aria-valuemax={dur}
+            aria-valuenow={Math.floor(pos)}
+            tabIndex={0}
+            {...scrub.handlers}
+            style={{ padding: "10px 0 8px", cursor: "pointer", touchAction: "none" }}
+          >
+            <div style={{ position: "relative", height: 2, borderRadius: 2, background: trackBg }}>
+              <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${pct}%`, borderRadius: 2, background: fg }} />
+              <div
+                style={{
+                  position: "absolute",
+                  left: `calc(${pct}% - 5px)`,
+                  top: -4,
+                  width: 10,
+                  height: 10,
+                  borderRadius: "50%",
+                  background: fg,
+                }}
+              />
+              {noteDots.map((dot) => (
+                <button
+                  key={dot.pct}
+                  type="button"
+                  aria-label={`看 ${fmtTime(dot.stamp)} 的留言`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onJumpNote(dot.stamp);
+                  }}
                   style={{
                     position: "absolute",
-                    left: `calc(${pct}% - 5px)`,
-                    top: -4,
-                    width: 10,
-                    height: 10,
-                    borderRadius: "50%",
-                    background: fg,
-                  }}
-                />
-                {noteDots.map((dot) => (
-                  <button
-                    key={dot.pct}
-                    type="button"
-                    aria-label={`看 ${fmtTime(dot.stamp)} 的留言`}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onPointerUp={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onJumpNote(dot.stamp);
-                    }}
-                    style={{
-                      position: "absolute",
-                      left: `calc(${dot.pct}% - 12px)`,
-                      top: -11,
-                      width: 24,
-                      height: 24,
-                      border: 0,
-                      padding: 0,
-                      background: "none",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      cursor: "pointer",
-                      zIndex: 1,
-                      WebkitTapHighlightColor: "transparent",
-                    }}
-                  >
-                    <span aria-hidden style={{ width: 4, height: 4, borderRadius: "50%", background: UA.soft }} />
-                  </button>
-                ))}
-                {chorusPct !== null && (
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      position: "absolute",
-                      left: `calc(${chorusPct}% - 2.5px)`,
-                      top: -1.5,
-                      width: 5,
-                      height: 5,
-                      borderRadius: "50%",
-                      background: fg,
-                    }}
-                  />
-                )}
-              </div>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, color: fgSoft }}>
-              <span style={{ flex: "none" }}><Mid>{fmtTime(pos)}</Mid></span>
-              {earText ? (
-                <span
-                  style={{
-                    minWidth: 0,
+                    left: `calc(${dot.pct}% - 12px)`,
+                    top: -11,
+                    width: 24,
+                    height: 24,
+                    border: 0,
+                    padding: 0,
+                    background: "none",
                     display: "flex",
                     alignItems: "center",
-                    gap: 5,
-                    fontSize: 11,
-                    color: fgIcon,
-                    overflow: "hidden",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                    zIndex: 1,
+                    WebkitTapHighlightColor: "transparent",
                   }}
                 >
-                  <span style={{ flex: "none", display: "flex", transform: "translateY(0.4px)" }}>
-                    <HeadphonesIcon size={13} color={fgIcon} />
-                  </span>
-                  <span
-                    style={{
-                      minWidth: 0,
-                      overflow: "hidden",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 1,
-                      WebkitBoxOrient: "vertical",
-                      wordBreak: "break-all",
-                    }}
-                  >
-                    <Mid>{`${names.aiName}听到：${earText}`}</Mid>
-                  </span>
-                </span>
-              ) : (
-                <span />
+                  <span aria-hidden style={{ width: 4, height: 4, borderRadius: "50%", background: UA.soft }} />
+                </button>
+              ))}
+              {chorusPct !== null && (
+                <div
+                  aria-hidden="true"
+                  style={{ position: "absolute", left: `calc(${chorusPct}% - 2.5px)`, top: -1.5, width: 5, height: 5, borderRadius: "50%", background: fg }}
+                />
               )}
-              <span style={{ flex: "none" }}><Mid>{known ? `−${fmtTime(rem)}` : "--:--"}</Mid></span>
             </div>
           </div>
-
-          <div style={{ marginTop: 30, display: "flex", alignItems: "center", justifyContent: "center", gap: 36 }}>
-            <button type="button" aria-label="上一首" onClick={onPrev} className={DROP_CLASS} style={{ ...UA_DROP, ...ROUND(52) }}>
-              <PrevIcon size={26} color={fg} />
-            </button>
-            <button
-              type="button"
-              aria-label={playing ? "暂停" : "播放"}
-              onClick={onTogglePlay}
-              className={DROP_CLASS}
-              style={{ ...UA_KNOB, border: 0, ...ROUND(68) }}
-            >
-              {playing ? <PauseIcon size={32} color={fg} /> : <PlayIcon size={32} color={fg} />}
-            </button>
-            <button type="button" aria-label="下一首" onClick={onNext} className={DROP_CLASS} style={{ ...UA_DROP, ...ROUND(52) }}>
-              <NextIcon size={26} color={fg} />
-            </button>
-          </div>
-
-          <div style={{ position: "relative", marginTop: "auto", display: "flex", justifyContent: "space-between", padding: "16px 4px 0" }}>
-            <div style={{ position: "relative" }}>
-              <button
-                type="button"
-                aria-label="播放模式"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setModeMenu((v) => !v);
-                }}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, color: fgSoft }}>
+            <span style={{ flex: "none" }}><Mid>{fmtTime(pos)}</Mid></span>
+            {earText ? (
+              <span
                 style={{
-                  width: 48,
-                  height: 48,
-                  border: 0,
-                  background: "none",
+                  minWidth: 0,
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
+                  gap: 5,
+                  fontSize: 11,
+                  color: fgIcon,
+                  overflow: "hidden",
                 }}
               >
-                <ModeIcon mode={mode} size={24} color={fgIcon} />
-              </button>
-              {modeMenu && (
-                <div className="ua-mode-pop" onClick={(e) => e.stopPropagation()}>
-                  {(
-                    [
-                      ["shuffle", "随机"],
-                      ["order", "顺序"],
-                      ["single", "单曲"],
-                    ] as const
-                  ).map(([m, label]) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => {
-                        onChangeMode(m);
-                        setModeMenu(false);
-                      }}
-                      style={{
-                        height: 36,
-                        padding: "0 12px",
-                        borderRadius: 10,
-                        border: 0,
-                        background: mode === m ? "rgba(var(--ua-ink-rgb),.08)" : "transparent",
-                        color: UA.ink,
-                        fontSize: 13.5,
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <ModeIcon mode={m} size={16} color={mode === m ? UA.ink : UA.soft} />
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              aria-label="留言"
-              onClick={onOpenNotes}
-              style={{
-                position: "relative",
-                width: 48,
-                height: 48,
-                border: 0,
-                background: "none",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-              }}
-            >
-              <NoteBubblesIcon size={24} color={fgIcon} />
-              {notes.length > 0 && (
-                <span style={{ position: "absolute", right: 6, top: 8, fontFamily: "var(--font-latin)", fontSize: 10, color: fgIcon }}>
-                  {notes.length}
+                <span style={{ flex: "none", display: "flex", transform: "translateY(0.4px)" }}>
+                  <HeadphonesIcon size={13} color={fgIcon} />
                 </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              aria-label={`分享给${names.aiName}听`}
-              onClick={onOpenShare}
-              style={{
-                position: "relative",
-                width: 48,
-                height: 48,
-                border: 0,
-                background: "none",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-              }}
-            >
-              <ShareIcon size={22} color={fgIcon} />
-              {shares > 0 && (
-                <span style={{ position: "absolute", right: 6, top: 8, fontFamily: "var(--font-latin)", fontSize: 10, color: fgIcon }}>
-                  {shares}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              aria-label="队列"
-              onClick={onOpenQueue}
-              style={{
-                width: 48,
-                height: 48,
-                border: 0,
-                background: "none",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-              }}
-            >
-              <QueueIcon size={24} color={fgIcon} />
-            </button>
+                <span style={{ minWidth: 0, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}><Mid>{`${names.aiName}听到：${earText}`}</Mid></span>
+              </span>
+            ) : (
+              <span />
+            )}
+            <span style={{ flex: "none" }}><Mid>{known ? `−${fmtTime(rem)}` : "--:--"}</Mid></span>
           </div>
         </div>
+
+        <div style={{ marginTop: 30, display: "flex", alignItems: "center", justifyContent: "center", gap: 36 }}>
+          <button type="button" aria-label="上一首" onClick={onPrev} className={DROP_CLASS} style={{ ...UA_DROP, ...ROUND(52) }}>
+            <PrevIcon size={26} color={fg} />
+          </button>
+          <button type="button" aria-label={playing ? "暂停" : "播放"} onClick={onTogglePlay} className={DROP_CLASS} style={{ ...UA_KNOB, border: 0, ...ROUND(68) }}>
+            {playing ? <PauseIcon size={32} color={fg} /> : <PlayIcon size={32} color={fg} />}
+          </button>
+          <button type="button" aria-label="下一首" onClick={onNext} className={DROP_CLASS} style={{ ...UA_DROP, ...ROUND(52) }}>
+            <NextIcon size={26} color={fg} />
+          </button>
+        </div>
+
+        <div style={{ position: "relative", marginTop: "auto", display: "flex", justifyContent: "space-between", padding: "16px 4px 0" }}>
+          <div style={{ position: "relative" }}>
+            <button
+              type="button"
+              aria-label="播放模式"
+              onClick={(e) => {
+                e.stopPropagation();
+                setModeMenu((v) => !v);
+              }}
+              style={{ width: 48, height: 48, border: 0, background: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+            >
+              <ModeIcon mode={mode} size={24} color={fgIcon} />
+            </button>
+            {modeMenu && (
+              <div className="ua-mode-pop" onClick={(e) => e.stopPropagation()}>
+                {(
+                  [
+                    ["shuffle", "随机"],
+                    ["order", "顺序"],
+                    ["single", "单曲"],
+                  ] as const
+                ).map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      onChangeMode(m);
+                      setModeMenu(false);
+                    }}
+                    style={{
+                      height: 36,
+                      padding: "0 12px",
+                      borderRadius: 10,
+                      border: 0,
+                      background: mode === m ? "rgba(var(--ua-ink-rgb),.08)" : "transparent",
+                      color: UA.ink,
+                      fontSize: 13.5,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <ModeIcon mode={m} size={16} color={mode === m ? UA.ink : UA.soft} />
+                    <span><Mid>{label}</Mid></span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            aria-label="留言"
+            onClick={onOpenNotes}
+            style={{ position: "relative", width: 48, height: 48, border: 0, background: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+          >
+            <NoteBubblesIcon size={24} color={fgIcon} />
+            {notes.length > 0 && (
+              <span style={{ position: "absolute", right: 6, top: 8, fontFamily: "var(--font-latin)", fontSize: 10, color: fgIcon }}>
+                {notes.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            aria-label={`分享给${names.aiName}听`}
+            onClick={onOpenShare}
+            style={{ position: "relative", width: 48, height: 48, border: 0, background: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+          >
+            <ShareIcon size={22} color={fgIcon} />
+            {shares > 0 && (
+              <span style={{ position: "absolute", right: 6, top: 8, fontFamily: "var(--font-latin)", fontSize: 10, color: fgIcon }}>
+                {shares}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            aria-label="队列"
+            onClick={onOpenQueue}
+            style={{ width: 48, height: 48, border: 0, background: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+          >
+            <QueueIcon size={24} color={fgIcon} />
+          </button>
+        </div>
+      </div>
       </div>
     </div>
   );
 }
 
 const FOLLOW_PAUSE_MS = 3000;
+
 const LINE_BOX = { now: { size: 21, lh: 29, dy: 2.5 }, rest: { size: 16, lh: 23, dy: 2 } } as const;
+
 const CIRCLE_INSET = 3.6;
+
 const MARK_PAD = 1;
 
 function CheckCircle({ on, lh, dy, onToggle }: { on: boolean; lh: number; dy: number; onToggle: () => void }) {
@@ -561,7 +487,7 @@ function CheckCircle({ on, lh, dy, onToggle }: { on: boolean; lh: number; dy: nu
         flex: "none",
         width: 36,
         height: lh + 12,
-        margin: "-6px 0 -6px -16px",
+        margin: `-6px 0 -6px -16px`,
         border: 0,
         background: "none",
         padding: `0 ${CIRCLE_INSET}px 0 0`,
@@ -584,21 +510,11 @@ function CheckCircle({ on, lh, dy, onToggle }: { on: boolean; lh: number; dy: nu
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          ...(on ? { background: UA.ink } : { border: "1.25px solid rgba(var(--ua-ink-rgb),.55)" }),
+          ...(on ? { background: UA.ink } : { border: `1.25px solid rgba(var(--ua-ink-rgb),.55)` }),
         }}
       >
         {on && (
-          <svg
-            width={9}
-            height={9}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke={UA.onInk}
-            strokeWidth={3.2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
+          <svg width={9} height={9} viewBox="0 0 24 24" fill="none" stroke={UA.onInk} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
         )}
@@ -626,12 +542,8 @@ function NoteRow({ note, names, now }: { note: NoteEntry; names: DisplayNames; n
         opacity: note.id < 0 ? 0.6 : 1,
       }}
     >
-      <span style={{ flex: "none", fontFamily: NOTE_FONT, color }}>
-        {note.author === "她" ? names.userName : names.aiName}
-      </span>
-      <span style={{ flex: "none", ...NUMS, fontSize: 11, color: UA.soft, margin: "0 12px 0 10px" }}>
-        {note.createdAt > 0 ? formatNoteDay(note.createdAt, now) : ""}
-      </span>
+      <span style={{ flex: "none", fontFamily: NOTE_FONT, color }}>{note.author === "她" ? names.userName : names.aiName}</span>
+      <span style={{ flex: "none", ...NUMS, fontSize: 11, color: UA.soft, margin: "0 12px 0 10px" }}>{note.createdAt > 0 ? formatNoteDay(note.createdAt, now) : ""}</span>
       <ClampText text={note.body} lineHeight={20} style={{ flex: 1, fontFamily: NOTE_FONT }} keyStyle={{ fontSize: 12, color: UA.soft }} />
       <span style={{ flex: "none", ...NUMS, fontSize: 11, color: UA.tag, marginLeft: 16 }}>{times}</span>
     </div>
@@ -664,7 +576,6 @@ export function LyricsView({
   picking,
   focusAt,
   onBack,
-  onHome,
   onSeek,
   onTogglePlay,
   onAddNote,
@@ -677,7 +588,6 @@ export function LyricsView({
   picking: boolean;
   focusAt?: number;
   onBack: () => void;
-  onHome?: () => void;
   onSeek: (sec: number) => void;
   onTogglePlay: () => void;
   onAddNote: (lines: NoteLine[], pos: number, text: string) => Promise<boolean>;
@@ -692,10 +602,7 @@ export function LyricsView({
   const scrub = useScrub(dur, onSeek);
   const pos = scrub.drag ?? livePos;
   const pct = known ? Math.min(100, Math.max(0, (pos / dur) * 100)) : 0;
-  const lyrics = useMemo(
-    () => lyricLines(entry.lyrics, entry.song.title, entry.song.artist),
-    [entry.lyrics, entry.song.title, entry.song.artist],
-  );
+  const lyrics = useMemo(() => lyricLines(entry.lyrics, entry.song.title, entry.song.artist), [entry.lyrics, entry.song.title, entry.song.artist]);
   const ink = UA.ink;
 
   const activeIdx = useMemo(() => {
@@ -742,7 +649,6 @@ export function LyricsView({
       return;
     }
     center(activeIdx, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const { marks, under } = useMemo(() => {
@@ -792,49 +698,21 @@ export function LyricsView({
       <div style={{ position: "relative", height: "100%", display: "flex", flexDirection: "column" }}>
         <RowKeys
           onBack={onBack}
-          {...(onHome ? { onHome } : {})}
+         
           right={
-            <button
-              type="button"
-              aria-label="过往留言"
-              onClick={onOpenNotes}
-              className="ua-top-btn"
-              style={{ position: "relative", ...rightSecondKey(SECOND_ICON.size, SECOND_ICON.notes) }}
-            >
+            <button type="button" aria-label="过往留言" onClick={onOpenNotes} className="ua-top-btn" style={rightSecondKey(SECOND_ICON.size, SECOND_ICON.notes)}>
               <Ink k="notes">
-                <NoteBubblesIcon size={SECOND_ICON.size} color={ink} />
-              </Ink>
-              {notes.length > 0 && (
-                <span
-                  style={{
-                    position: "absolute",
-                    right: 5,
-                    top: 7,
-                    ...NUMS,
-                    fontFamily: "var(--font-latin)",
-                    fontSize: 10,
-                    color: ink,
-                  }}
-                >
-                  {notes.length}
+                <span style={{ position: "relative", display: "flex" }}>
+                  <NoteBubblesIcon size={SECOND_ICON.size} color={ink} />
+                  {notes.length > 0 && <span style={{ position: "absolute", right: -7, top: -5, ...NUMS, fontFamily: "var(--font-latin)", fontSize: 10, color: ink }}>{notes.length}</span>}
                 </span>
-              )}
+              </Ink>
             </button>
           }
         />
 
         <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 12, padding: "6px 26px 0", flex: "none" }}>
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 4,
-              overflow: "hidden",
-              flex: "none",
-              background: UA.coverPh,
-              boxShadow: "0 4px 10px rgba(0,0,0,.12)",
-            }}
-          >
+          <div style={{ width: 44, height: 44, borderRadius: 4, overflow: "hidden", flex: "none", background: UA.coverPh, boxShadow: "0 4px 10px rgba(0,0,0,.12)" }}>
             {coverUrl && (
               <img src={coverUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             )}
@@ -856,15 +734,7 @@ export function LyricsView({
           onWheel={() => {
             handScrollUntil.current = Date.now() + FOLLOW_PAUSE_MS;
           }}
-          style={{
-            position: "relative",
-            flex: 1,
-            minHeight: 0,
-            overflowY: "auto",
-            padding: `18px ${KEY_INK_RIGHT - CIRCLE_INSET}px 40vh 26px`,
-            display: "flex",
-            flexDirection: "column",
-          }}
+          style={{ position: "relative", flex: 1, minHeight: 0, overflowY: "auto", padding: `18px ${KEY_INK_RIGHT - CIRCLE_INSET}px 40vh 26px`, display: "flex", flexDirection: "column" }}
         >
           {lyrics.map((line, i) => {
             const dist = Math.abs(i - activeIdx);
@@ -889,46 +759,13 @@ export function LyricsView({
                     aria-label="跳到这句"
                     className="ua-lyric-line"
                     onClick={() => onSeek(line.at)}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      marginRight: 14,
-                      border: 0,
-                      background: "none",
-                      padding: 0,
-                      textAlign: "left",
-                      font: "inherit",
-                      color: ink,
-                      cursor: "pointer",
-                    }}
+                    style={{ flex: 1, minWidth: 0, marginRight: 14, border: 0, background: "none", padding: 0, textAlign: "left", font: "inherit", color: ink, cursor: "pointer" }}
                   >
-                    <div style={{ fontSize: box.size, lineHeight: `${box.lh}px`, fontWeight: isCurrent ? 600 : 400 }}>
-                      <Mid>{line.text}</Mid>
-                    </div>
-                    {line.trans && (
-                      <div
-                        style={{
-                          fontSize: isCurrent ? 15 : 13,
-                          lineHeight: 1.45,
-                          marginTop: isCurrent ? 3 : 2,
-                          fontWeight: isCurrent ? 600 : 400,
-                        }}
-                      >
-                        <Mid>{line.trans}</Mid>
-                      </div>
-                    )}
+                    <div style={{ fontSize: box.size, lineHeight: `${box.lh}px`, fontWeight: isCurrent ? 600 : 400 }}><Mid>{line.text}</Mid></div>
+                    {line.trans && <div style={{ fontSize: isCurrent ? 15 : 13, lineHeight: 1.45, marginTop: isCurrent ? 3 : 2, fontWeight: isCurrent ? 600 : 400 }}><Mid>{line.trans}</Mid></div>}
                   </button>
                   {mark && (
-                    <span
-                      style={{
-                        flex: "none",
-                        height: box.lh,
-                        display: "flex",
-                        alignItems: "center",
-                        transform: `translateY(${box.dy}px)`,
-                        marginRight: picking ? 10 - 2.4 - MARK_PAD : CIRCLE_INSET - MARK_PAD,
-                      }}
-                    >
+                    <span style={{ flex: "none", height: box.lh, display: "flex", alignItems: "center", transform: `translateY(${box.dy}px)`, marginRight: picking ? 10 - 2.4 - MARK_PAD : CIRCLE_INSET - MARK_PAD }}>
                       <NoteMarkIcon size={12} color={mark === "她" ? UA_NOTE_INK.her : UA_NOTE_INK.him} />
                     </span>
                   )}
@@ -954,12 +791,8 @@ export function LyricsView({
                       color: ink,
                     }}
                   >
-                    <span style={{ flex: "none", fontFamily: NOTE_FONT, color: UA_NOTE_INK.her, lineHeight: "30px" }}>
-                      {names.userName}
-                    </span>
-                    <span style={{ flex: "none", ...NUMS, fontSize: 11, color: UA.soft, margin: "0 12px 0 10px", lineHeight: "30px" }}>
-                      {composeTimes}
-                    </span>
+                    <span style={{ flex: "none", fontFamily: NOTE_FONT, color: UA_NOTE_INK.her, lineHeight: "30px" }}>{names.userName}</span>
+                    <span style={{ flex: "none", ...NUMS, fontSize: 11, color: UA.soft, margin: "0 12px 0 10px", lineHeight: "30px" }}>{composeTimes}</span>
                     <textarea
                       ref={inputRef}
                       data-una-note=""
@@ -996,18 +829,7 @@ export function LyricsView({
                         setDraft("");
                         inputRef.current?.focus();
                       }}
-                      style={{
-                        width: 30,
-                        height: 30,
-                        flex: "none",
-                        border: 0,
-                        background: "none",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                        opacity: draft ? 1 : 0.4,
-                      }}
+                      style={{ width: 30, height: 30, flex: "none", border: 0, background: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", opacity: draft ? 1 : 0.4 }}
                     >
                       <CloseXIcon size={15} color={ink} />
                     </button>
@@ -1017,18 +839,7 @@ export function LyricsView({
                       disabled={!draft.trim()}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={submitNote}
-                      style={{
-                        width: 30,
-                        height: 30,
-                        flex: "none",
-                        border: 0,
-                        background: "none",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                        opacity: draft.trim() ? 1 : 0.4,
-                      }}
+                      style={{ width: 30, height: 30, flex: "none", border: 0, background: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", opacity: draft.trim() ? 1 : 0.4 }}
                     >
                       <CheckIcon size={15} color={ink} />
                     </button>
@@ -1039,16 +850,7 @@ export function LyricsView({
           })}
         </div>
 
-        <div
-          style={{
-            position: "relative",
-            padding: "10px 26px calc(24px + env(safe-area-inset-bottom))",
-            display: "flex",
-            alignItems: "center",
-            gap: 16,
-            flex: "none",
-          }}
-        >
+        <div style={{ position: "relative", padding: "10px 26px calc(24px + env(safe-area-inset-bottom))", display: "flex", alignItems: "center", gap: 16, flex: "none" }}>
           <div
             role="slider"
             aria-label="进度"
@@ -1057,33 +859,12 @@ export function LyricsView({
             aria-valuenow={Math.floor(pos)}
             tabIndex={0}
             {...scrub.handlers}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              position: "relative",
-              height: 22,
-              display: "flex",
-              alignItems: "center",
-              cursor: "pointer",
-              touchAction: "none",
-            }}
+            style={{ flex: 1, minWidth: 0, position: "relative", height: 22, display: "flex", alignItems: "center", cursor: "pointer", touchAction: "none" }}
           >
             <div style={{ width: "100%", height: 2, borderRadius: 2, background: UA.track }} />
             <div style={{ position: "absolute", left: 0, width: `${pct}%`, height: 2, borderRadius: 2, background: ink }} />
             <div style={{ position: "absolute", left: `calc(${pct}% - 4px)`, width: 8, height: 8, borderRadius: "50%", background: ink }} />
-            <div
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: 22,
-                display: "flex",
-                justifyContent: "space-between",
-                ...NUMS,
-                fontSize: 11,
-                color: ink,
-              }}
-            >
+            <div style={{ position: "absolute", left: 0, right: 0, top: 22, display: "flex", justifyContent: "space-between", ...NUMS, fontSize: 11, color: ink }}>
               <span><Mid>{fmtTime(pos)}</Mid></span>
               <span><Mid>{known ? fmtTime(known) : "--:--"}</Mid></span>
             </div>
@@ -1093,17 +874,7 @@ export function LyricsView({
             type="button"
             aria-label={playing ? "暂停" : "播放"}
             onClick={onTogglePlay}
-            style={{
-              width: 44,
-              height: 44,
-              marginRight: -6,
-              border: 0,
-              background: "none",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-            }}
+            style={{ width: 44, height: 44, marginRight: -6, border: 0, background: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
           >
             <span className={DROP_CLASS} style={{ ...UA_KNOB, ...ROUND(34) }}>
               {playing ? <PauseIcon size={18} color={ink} /> : <PlayIcon size={18} color={ink} />}

@@ -41,13 +41,10 @@
   padding: 0 14px;
   border-radius: 999px;
   border: 0;
-  flex: none;
-  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
-  font-family: var(--font-song);
   color: var(--ua-ink);
   background: var(--ua-glass);
   box-shadow: var(--ua-glass-shadow);
@@ -124,8 +121,3 @@
 
 .ua-lyric-line:active { opacity: 0.55 !important; }
 .ua-lyric-line[data-picked] { background: var(--ua-glass); border-radius: 12px; }
-
-.ua-root input::placeholder,
-.ua-root textarea::placeholder {
-  color: var(--ua-faint);
-}

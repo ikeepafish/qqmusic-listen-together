@@ -1,47 +1,25 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DELETE_INK } from "../ui/colors.ts";
-import { FULL_TOP_GAP } from "../ui/sheet-snap.ts";
 import { readSafeTop, Sheet, SHEET_HANDLE_H } from "../ui/sheet.tsx";
-import { useDragReorder } from "../ui/use-drag-reorder.ts";
+import { FULL_TOP_GAP } from "../ui/sheet-snap.ts";
 import { tallestInner } from "../ui/use-keyboard.ts";
+import { useDragReorder } from "../ui/use-drag-reorder.ts";
 import { DROP_CLASS } from "../ui/water.ts";
 import { getJson, postJson } from "../../lib/client/api.ts";
 import { formatTicketStamp, nowMs, zonedParts, zonedToMs } from "../../lib/time.ts";
 import type { DisplayNames, Entry, Line, NoteEntry, ShareTicket, Song } from "../../lib/una-aure/types.ts";
-import { ClampText } from "./clamp-text.tsx";
-import { patchHome, toast } from "./engine.ts";
 import { Mid } from "./mid-text.tsx";
-import {
-  UA,
-  UA_DIM,
-  UA_DROP,
-  UA_GLASS,
-  UA_HEART,
-  UA_NOTE_INK,
-  UA_NUMS,
-  UA_ROW_KEY,
-  UA_SHEET_GROUND,
-  UA_SHEET_TONE,
-} from "./look.ts";
+import { patchHome, toast } from "./engine.ts";
+import { UA, UA_DIM, UA_DROP, UA_NOTE_INK, UA_NUMS, UA_ROW_KEY, UA_GLASS, UA_HEART, UA_SHEET_GROUND, UA_SHEET_TONE } from "./look.ts";
+import { ClampText } from "./clamp-text.tsx";
+import { CoverImg } from "./views-library.tsx";
 import { SongTicket, TICKET_COVER } from "./song-ticket.tsx";
 import { sealedLine } from "./ticket-text.ts";
-import {
-  AlbumIcon,
-  ClockIcon,
-  DeleteActionIcon,
-  EditActionIcon,
-  HeartIcon,
-  NextUpIcon,
-  QueueAddIcon,
-  SendArrowIcon,
-  ShareIcon,
-  SingerIcon,
-  type Frame,
-} from "./una-icons.tsx";
-import { CoverImg } from "./views-library.tsx";
+import { ActionGlyph, AlbumIcon, ClockIcon, HeartIcon, NextUpIcon, QueueAddIcon, SendArrowIcon, ShareIcon, SingerIcon, type Frame } from "./una-icons.tsx";
 
 const FONT = "var(--font-song)";
 const NOTE_FONT = "var(--font-wenkai)";
+
 const UA_SHEET = { tone: UA_SHEET_TONE, ground: UA_SHEET_GROUND, font: FONT } as const;
 
 function Bars({ playing }: { playing: boolean }) {
@@ -73,6 +51,7 @@ function GripIcon() {
 }
 
 const QUEUE_ROW = 60;
+
 const ICON_KEY: CSSProperties = { ...UA_ROW_KEY, width: 28, color: UA.tag };
 
 export function QueueSheet({
@@ -98,21 +77,15 @@ export function QueueSheet({
   onNextUp: (entry: Entry) => void;
   onClear: () => void;
 }) {
-  const { containerRef, draggingIndex, itemProps, itemStyle } = useDragReorder({
-    onCommit: onReorder,
-    handle: "[data-drag-handle]",
-  });
+  const { containerRef, draggingIndex, itemProps, itemStyle } = useDragReorder({ onCommit: onReorder, handle: "[data-drag-handle]" });
   const [minHeight] = useState(() => Math.min(8, Math.max(1, queue.length)) * 60);
   const openIndex = useRef(currentIndex);
   const openRef = useRef<HTMLDivElement | null>(null);
-
   useLayoutEffect(() => {
     const list = openRef.current;
     if (!list || openIndex.current <= 0) return;
     let scroller: HTMLElement | null = list.parentElement;
-    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) {
-      scroller = scroller.parentElement;
-    }
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
     if (!scroller) return;
     const box = scroller;
     const place = () => {
@@ -129,17 +102,7 @@ export function QueueSheet({
       <button
         type="button"
         onClick={onClear}
-        style={{
-          width: 40,
-          border: 0,
-          background: "none",
-          padding: 0,
-          textAlign: "right",
-          font: `13px/1 ${FONT}`,
-          color: UA.soft,
-          cursor: "pointer",
-          transform: "translateY(2px)",
-        }}
+        style={{ width: 40, border: 0, background: "none", padding: 0, textAlign: "right", font: `13px/1 ${FONT}`, color: UA.soft, cursor: "pointer", transform: "translateY(2px)" }}
       >
         清空
       </button>
@@ -150,104 +113,80 @@ export function QueueSheet({
   return (
     <Sheet latin="Up Next" title="队列" onClose={onClose} action={clear} flush {...UA_SHEET}>
       <div ref={openRef}>
-        <div ref={containerRef} style={{ display: "flex", flexDirection: "column", padding: "0 4px", minHeight }}>
-          {queue.map((entry, idx) => {
-            const active = idx === currentIndex;
-            const lifted = draggingIndex === idx;
-            return (
-              <div
-                key={entry.key}
-                {...itemProps(idx)}
-                onClick={() => onJump(entry.key)}
-                style={{
-                  ...itemStyle(idx),
-                  height: 60,
-                  padding: "0 2px 0 10px",
-                  borderRadius: 14,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  cursor: "pointer",
-                  WebkitUserSelect: "none",
-                  userSelect: "none",
-                  WebkitTouchCallout: "none",
-                  ...(lifted ? { ...UA_GLASS, boxShadow: "var(--ua-glass-shadow), var(--ua-lift-shadow)" } : null),
+      <div ref={containerRef} style={{ display: "flex", flexDirection: "column", padding: "0 4px", minHeight }}>
+        {queue.map((entry, idx) => {
+          const active = idx === currentIndex;
+          const lifted = draggingIndex === idx;
+          return (
+            <div
+              key={entry.key}
+              {...itemProps(idx)}
+              onClick={() => onJump(entry.key)}
+              style={{
+                ...itemStyle(idx),
+                height: 60,
+                padding: "0 2px 0 10px",
+                borderRadius: 14,
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                cursor: "pointer",
+                WebkitUserSelect: "none",
+                userSelect: "none",
+                WebkitTouchCallout: "none",
+                ...(lifted ? { ...UA_GLASS, boxShadow: "var(--ua-glass-shadow), var(--ua-lift-shadow)" } : null),
+              }}
+            >
+              {flash?.key === entry.key && nowMs() - flash.at < 1500 && (
+                <span key={flash.at} aria-hidden className="ua-flash" style={{ position: "absolute", inset: 0, borderRadius: 14, pointerEvents: "none" }} />
+              )}
+              <div style={{ width: 44, height: 44, flex: "none", borderRadius: 4, background: UA.coverPh, overflow: "hidden" }}>
+                <CoverImg src={entry.song.album ? `/api/una-aure?op=cover&size=s&id=${encodeURIComponent(entry.song.album)}` : ""} />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  {active && <Bars playing={playing} />}
+                  <span style={{ ...ONE_LINE, flex: 1, minWidth: 0, fontSize: 15, lineHeight: 1.3, fontWeight: active ? 600 : 400, color: UA.ink }}><Mid>{entry.song.title}</Mid></span>
+                </div>
+                <div style={{ ...ONE_LINE, fontSize: 12, lineHeight: 1.5, color: UA.soft }}><Mid>{entry.song.artist}</Mid></div>
+              </div>
+              <button
+                type="button"
+                aria-label={`移出队列 ${entry.song.title}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRemove(entry.key);
                 }}
+                style={ICON_KEY}
               >
-                {flash?.key === entry.key && nowMs() - flash.at < 1500 && (
-                  <span
-                    key={flash.at}
-                    aria-hidden
-                    className="ua-flash"
-                    style={{ position: "absolute", inset: 0, borderRadius: 14, pointerEvents: "none" }}
-                  />
-                )}
-                <div style={{ width: 44, height: 44, flex: "none", borderRadius: 4, background: UA.coverPh, overflow: "hidden" }}>
-                  <CoverImg src={entry.song.album ? `/api/una-aure?op=cover&size=s&id=${encodeURIComponent(entry.song.album)}` : ""} />
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    {active && <Bars playing={playing} />}
-                    <span
-                      style={{
-                        ...ONE_LINE,
-                        flex: 1,
-                        minWidth: 0,
-                        fontSize: 15,
-                        lineHeight: 1.3,
-                        fontWeight: active ? 600 : 400,
-                        color: UA.ink,
-                      }}
-                    >
-                      {entry.song.title}
-                    </span>
-                  </div>
-                  <div style={{ ...ONE_LINE, fontSize: 12, lineHeight: 1.5, color: UA.soft }}>{entry.song.artist}</div>
-                </div>
+                <RowXIcon />
+              </button>
+              {active ? (
+                <span aria-hidden style={{ width: 28, flex: "none" }} />
+              ) : (
                 <button
                   type="button"
-                  aria-label={`移出队列 ${entry.song.title}`}
+                  aria-label={`下一首播放 ${entry.song.title}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onRemove(entry.key);
+                    onNextUp(entry);
                   }}
                   style={ICON_KEY}
                 >
-                  <RowXIcon />
+                  <NextUpIcon size={QUEUE_ICON} color={UA.tag} />
                 </button>
-                {active ? (
-                  <span aria-hidden style={{ width: 28, flex: "none" }} />
-                ) : (
-                  <button
-                    type="button"
-                    aria-label={`下一首播放 ${entry.song.title}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onNextUp(entry);
-                    }}
-                    style={ICON_KEY}
-                  >
-                    <NextUpIcon size={QUEUE_ICON} color={UA.tag} />
-                  </button>
-                )}
-                <span
-                  aria-hidden
-                  data-drag-handle=""
-                  onClick={(e) => e.stopPropagation()}
-                  style={{ ...ICON_KEY, cursor: "grab", touchAction: "none" }}
-                >
-                  <GripIcon />
-                </span>
-              </div>
-            );
-          })}
-        </div>
+              )}
+              <span aria-hidden data-drag-handle="" onClick={(e) => e.stopPropagation()} style={{ ...ICON_KEY, cursor: "grab", touchAction: "none" }}>
+                <GripIcon />
+              </span>
+            </div>
+          );
+        })}
+      </div>
       </div>
     </Sheet>
   );
 }
-
-/* ───────── Share Sheet ───────── */
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -263,29 +202,14 @@ function msOfWall(wall: string): number | null {
   return zonedToMs(y, mo, d, h, mi);
 }
 
-export type ShareTarget = {
-  song: Song;
-  pos: number;
-  lyrics: { text: string; trans?: string }[];
-  sealed?: ShareTicket;
-};
+export type ShareTarget = { song: Song; pos: number; lyrics: { text: string; trans?: string }[]; sealed?: ShareTicket };
 
 const SHARE_ZOOM = 0.8;
 const COVER_MIN = 64;
 const PICK_AHEAD_MS = 5 * 60_000;
 const DUE_SOON_MS = 65_000;
 
-export function ShareSheet({
-  target,
-  names,
-  onClose,
-  onDone,
-}: {
-  target: ShareTarget;
-  names: DisplayNames;
-  onClose: () => void;
-  onDone: (kind: "sent" | "scheduled" | "edited" | "gone") => void;
-}) {
+export function ShareSheet({ target, names, onClose, onDone }: { target: ShareTarget; names: DisplayNames; onClose: () => void; onDone: (kind: "sent" | "scheduled" | "edited" | "gone") => void }) {
   const { song, pos, lyrics, sealed } = target;
   const [text, setText] = useState(sealed?.note ?? "");
   const [when, setWhen] = useState(sealed?.deliverAt ? wallOf(sealed.deliverAt) : "");
@@ -309,10 +233,7 @@ export function ShareSheet({
       const room = Math.max(window.innerHeight, tallestInner()) - readSafeTop() - FULL_TOP_GAP;
       const over = SHEET_HANDLE_H + head + inner.offsetHeight - room;
       setCover((c) => {
-        const next =
-          over > 0
-            ? Math.max(COVER_MIN, Math.floor(c - over / SHARE_ZOOM))
-            : Math.min(TICKET_COVER, Math.floor(c - over / SHARE_ZOOM));
+        const next = over > 0 ? Math.max(COVER_MIN, Math.floor(c - over / SHARE_ZOOM)) : Math.min(TICKET_COVER, Math.floor(c - over / SHARE_ZOOM));
         return Math.abs(next - c) >= 1 ? next : c;
       });
     };
@@ -326,19 +247,8 @@ export function ShareSheet({
     };
   }, []);
 
-  const previewTicket: ShareTicket = {
-    id: 0,
-    messageId: null,
-    song,
-    pos,
-    lyrics,
-    sender: "her",
-    signer: "",
-    createdAt: now,
-    ...(text.trim() ? { note: text.trim() } : {}),
-  };
+  const previewTicket: ShareTicket = { id: 0, messageId: null, song, pos, lyrics, sender: "her", signer: "", createdAt: now, ...(text.trim() ? { note: text.trim() } : {}) };
   const noteRef = useRef<HTMLTextAreaElement | null>(null);
-
   useLayoutEffect(() => {
     const el = noteRef.current;
     if (!el) return;
@@ -354,12 +264,7 @@ export function ShareSheet({
     setSending(true);
     try {
       if (sealed) {
-        const r = await postJson("/api/una-aure", {
-          action: "sealed-edit",
-          id: sealed.id,
-          deliverAt: deliverWall,
-          note: text.trim(),
-        });
+        const r = await postJson("/api/una-aure", { action: "sealed-edit", id: sealed.id, deliverAt: deliverWall, note: text.trim() });
         if (r.status === 409) {
           toast("这张已经寄出了");
           onDone("gone");
@@ -410,22 +315,11 @@ export function ShareSheet({
             alignItems: "flex-end",
           }}
         >
-          <label
-            style={{
-              position: "relative",
-              flex: "none",
-              height: 34,
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              paddingRight: 12,
-              cursor: "pointer",
-            }}
-          >
-            <ClockIcon size={16} color={when ? UA.ink : UA.soft} />
-            <span style={{ font: `13px/1 ${FONT}`, color: when ? UA.ink : UA.soft, whiteSpace: "pre", ...UA_NUMS }}>
-              {whenMs !== null ? formatTicketStamp(whenMs) : "现在"}
+          <label style={{ position: "relative", flex: "none", height: 34, display: "flex", alignItems: "center", gap: 6, paddingRight: 12, cursor: "pointer" }}>
+            <span style={{ display: "flex", transform: "translateY(-0.95px)" }}>
+              <ClockIcon size={16} color={when ? UA.ink : UA.soft} />
             </span>
+            <span style={{ font: `13px/1 ${FONT}`, color: when ? UA.ink : UA.soft, whiteSpace: "pre", ...UA_NUMS }}><Mid>{whenMs !== null ? formatTicketStamp(whenMs) : "现在"}</Mid></span>
             <input
               type="datetime-local"
               aria-label="寄出时间"
@@ -437,16 +331,7 @@ export function ShareSheet({
               onChange={(e) => {
                 if (e.target.value) setWhen(e.target.value);
               }}
-              style={{
-                position: "absolute",
-                inset: 0,
-                opacity: 0,
-                width: "100%",
-                height: "100%",
-                border: 0,
-                padding: 0,
-                fontSize: 16,
-              }}
+              style={{ position: "absolute", inset: 0, opacity: 0, width: "100%", height: "100%", border: 0, padding: 0, fontSize: 16 }}
             />
           </label>
           <span aria-hidden style={{ flex: "none", width: 1, height: 18, marginBottom: 8, background: UA.track }} />
@@ -505,8 +390,6 @@ export function ShareSheet({
   );
 }
 
-/* ───────── Notes Sheet ───────── */
-
 function fmtTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec || 0));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -521,25 +404,9 @@ export function lineAt(lines: readonly Line[], stamp: number): Line | null {
   return hit ?? lines[0] ?? null;
 }
 
-export function NotesSheet({
-  notes,
-  lines,
-  names,
-  onClose,
-  onPick,
-}: {
-  notes: NoteEntry[];
-  lines: readonly Line[];
-  names: DisplayNames;
-  onClose: () => void;
-  onPick: (stamp: number) => void;
-}) {
+export function NotesSheet({ notes, lines, names, onClose, onPick }: { notes: NoteEntry[]; lines: readonly Line[]; names: DisplayNames; onClose: () => void; onPick: (stamp: number) => void }) {
   const rows = [...notes].sort((a, b) => a.stamp - b.stamp || a.createdAt - b.createdAt);
-  const count = (
-    <span style={{ width: 40, textAlign: "right", font: "13px/1 var(--font-latin)", color: UA.soft, ...UA_NUMS, transform: "translateY(1.4px)" }}>
-      {notes.length}
-    </span>
-  );
+  const count = <span style={{ width: 40, textAlign: "right", font: "13px/1 var(--font-latin)", color: UA.soft, ...UA_NUMS, transform: "translateY(1.4px)" }}>{notes.length}</span>;
   const transOf = (at: number) => lines.find((l) => Math.abs(l.at - at) < 0.05)?.trans;
   return (
     <Sheet latin="Notes" title="留言" onClose={onClose} action={count} flush {...UA_SHEET}>
@@ -548,9 +415,7 @@ export function NotesSheet({
           const picked =
             n.lines && n.lines.length > 0
               ? n.lines.map((l) => ({ at: l.at, text: l.text, trans: transOf(l.at) }))
-              : [lineAt(lines, n.stamp)]
-                  .filter((l): l is Line => Boolean(l))
-                  .map((l) => ({ at: l.at, text: l.text, trans: l.trans }));
+              : [lineAt(lines, n.stamp)].filter((l): l is Line => Boolean(l)).map((l) => ({ at: l.at, text: l.text, trans: l.trans }));
           const color = n.author === "她" ? UA_NOTE_INK.her : UA_NOTE_INK.him;
           return (
             <button
@@ -578,33 +443,16 @@ export function NotesSheet({
             >
               {picked.map((l, k) => (
                 <span key={k} style={{ display: "flex", alignItems: "flex-start" }}>
-                  <span style={{ flex: "none", width: 48, font: "12.5px/19px var(--font-latin)", color: UA.soft }}>
-                    {fmtTime(l.at)}
-                  </span>
+                  <span style={{ flex: "none", width: 48, font: "12.5px/19px var(--font-latin)", color: UA.soft }}><Mid>{fmtTime(l.at)}</Mid></span>
                   <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-                    <span style={{ font: "12.5px/19px var(--font-song)", color: UA.soft }}>{l.text}</span>
-                    {l.trans && <span style={{ font: "12.5px/19px var(--font-song)", color: UA.soft }}>{l.trans}</span>}
+                    <span style={{ font: "12.5px/19px var(--font-song)", color: UA.soft }}><Mid>{l.text}</Mid></span>
+                    {l.trans && <span style={{ font: "12.5px/19px var(--font-song)", color: UA.soft }}><Mid>{l.trans}</Mid></span>}
                   </span>
                 </span>
               ))}
-              <span
-                style={{
-                  margin: `${picked.length > 0 ? 6 : 0}px 0 0 48px`,
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: 8,
-                  alignSelf: "stretch",
-                }}
-              >
-                <span style={{ flex: "none", font: `15px/1.5 ${NOTE_FONT}`, color }}>
-                  {n.author === "她" ? names.userName : names.aiName}
-                </span>
-                <ClampText
-                  text={n.body}
-                  lineHeight={22.5}
-                  style={{ flex: 1, font: `15px/1.5 ${NOTE_FONT}`, color: UA.ink }}
-                  keyStyle={{ fontSize: 13, color: UA.soft }}
-                />
+              <span style={{ margin: `${picked.length > 0 ? 6 : 0}px 0 0 48px`, display: "flex", alignItems: "flex-start", gap: 8, alignSelf: "stretch" }}>
+                <span style={{ flex: "none", font: `15px/1.5 ${NOTE_FONT}`, color }}>{n.author === "她" ? names.userName : names.aiName}</span>
+                <ClampText text={n.body} lineHeight={22.5} style={{ flex: 1, font: `15px/1.5 ${NOTE_FONT}`, color: UA.ink }} keyStyle={{ fontSize: 13, color: UA.soft }} />
               </span>
             </button>
           );
@@ -614,15 +462,7 @@ export function NotesSheet({
   );
 }
 
-/* ───────── Shares / Sealed List ───────── */
-
-export function SealedList({
-  names,
-  onEdit,
-}: {
-  names: DisplayNames;
-  onEdit: (t: ShareTicket) => void;
-}) {
+export function SealedList({ names, onEdit }: { names: DisplayNames; onEdit: (t: ShareTicket) => void }) {
   const [items, setItems] = useState<ShareTicket[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [viewing, setViewing] = useState<ShareTicket | null>(null);
@@ -683,59 +523,32 @@ export function SealedList({
   const now = nowMs();
   return (
     <>
-      {items === null && !failed && (
-        <div style={{ padding: "24px 0", textAlign: "center", fontSize: 13, color: UA.soft }}>…</div>
-      )}
-      {failed && items === null && (
-        <div style={{ padding: "28px 0 0", textAlign: "center", font: "11px/1.4 var(--font-wenkai)", color: UA.soft }}>
-          没取到，退出去再进来试试
-        </div>
-      )}
-      {items !== null && items.length === 0 && (
-        <div style={{ padding: "28px 0 0", textAlign: "center", font: "11px/1.4 var(--font-wenkai)", color: UA.soft }}>
-          还没有分享过歌卡
-        </div>
-      )}
+      {items === null && !failed && <div style={{ padding: "24px 0", textAlign: "center", fontSize: 13, color: UA.soft }}>…</div>}
+      {failed && items === null && <div style={{ padding: "28px 0 0", textAlign: "center", font: "11px/1.4 var(--font-wenkai)", color: UA.soft }}>没取到，退出去再进来试试</div>}
       {(items ?? []).map((t) => (
         <div key={t.id} style={{ padding: "8px 0", display: "flex", alignItems: "center", gap: 4 }}>
           <button
             type="button"
             onClick={() => setViewing(t)}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              border: 0,
-              background: "none",
-              padding: 0,
-              display: "flex",
-              alignItems: "center",
-              gap: 13,
-              textAlign: "left",
-              color: UA.ink,
-              cursor: "pointer",
-            }}
+            style={{ flex: 1, minWidth: 0, border: 0, background: "none", padding: 0, display: "flex", alignItems: "center", gap: 13, textAlign: "left", color: UA.ink, cursor: "pointer" }}
           >
             <div style={{ width: 50, height: 50, borderRadius: 4, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
               <CoverImg src={t.song.album ? `/api/una-aure?op=cover&size=s&id=${encodeURIComponent(t.song.album)}` : ""} />
             </div>
             <div style={{ flex: 1, minWidth: 0, height: 50, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-              <div style={{ ...ONE_LINE, fontSize: 15, lineHeight: "17px", marginTop: -1 }}>{t.song.title}</div>
-              <div style={{ ...ONE_LINE, fontSize: 12, lineHeight: "14px", color: UA.soft }}>{t.song.artist}</div>
-              <div style={{ ...ONE_LINE, fontSize: 11, lineHeight: "13px", marginBottom: -1, letterSpacing: ".04em", color: UA.tag }}>
-                {sealedLine(t, now, names)}
-              </div>
+              <div style={{ ...ONE_LINE, fontSize: 15, lineHeight: "17px", marginTop: -1 }}><Mid>{t.song.title}</Mid></div>
+              <div style={{ ...ONE_LINE, fontSize: 12, lineHeight: "14px", color: UA.soft }}><Mid>{t.song.artist}</Mid></div>
+              <div style={{ ...ONE_LINE, fontSize: 11, lineHeight: "13px", marginBottom: -1, letterSpacing: ".04em", color: UA.tag }}><Mid>{sealedLine(t, now, names)}</Mid></div>
             </div>
           </button>
-          {t.sender === "her" && t.status && (
-            <div style={{ flex: "none", display: "flex", gap: 2, marginRight: -6 }}>
-              <button type="button" aria-label="编辑" onClick={() => onEdit(t)} style={SMALL_KEY}>
-                <EditActionIcon size={15} color={UA.soft} />
-              </button>
-              <button type="button" aria-label="删除" onClick={() => setAsking(t)} style={SMALL_KEY}>
-                <DeleteActionIcon size={15} color={DELETE_INK} />
-              </button>
-            </div>
-          )}
+          {t.sender === "her" && t.status && <div style={{ flex: "none", display: "flex", gap: 2, marginRight: -6 }}>
+            <button type="button" aria-label="编辑" onClick={() => onEdit(t)} style={SMALL_KEY}>
+              <ActionGlyph action="edit" size={14} color={UA.soft} />
+            </button>
+            <button type="button" aria-label="删除" onClick={() => setAsking(t)} style={SMALL_KEY}>
+              <ActionGlyph action="delete" size={14} color={DELETE_INK} />
+            </button>
+          </div>}
         </div>
       ))}
 
@@ -760,91 +573,37 @@ export function SealedList({
           }}
         >
           <div onClick={(e) => e.stopPropagation()} style={{ zoom: 1.12, margin: "auto" }}>
-            <SongTicket
-              ticket={viewing}
-              interactive={!viewing.status}
-              stamp={viewing.status ? viewing.deliverAt : viewing.createdAt}
-              onPick={() => setViewing(null)}
-            />
+            <SongTicket ticket={viewing} interactive={!viewing.status} stamp={viewing.status ? viewing.deliverAt : viewing.createdAt} onPick={() => setViewing(null)} />
           </div>
         </div>
       )}
 
-      {asking && (
-        <CenterConfirm
-          title="取消寄出？"
-          label="删除"
-          busy={busy}
-          onConfirm={() => void remove(asking)}
-          onCancel={() => setAsking(null)}
-        />
-      )}
+      {asking && <CenterConfirm title="取消寄出？" label="删除" busy={busy} onConfirm={() => void remove(asking)} onCancel={() => setAsking(null)} />}
     </>
   );
 }
 
-function CenterConfirm({
-  title,
-  label,
-  busy,
-  onConfirm,
-  onCancel,
-}: {
-  title: string;
-  label: string;
-  busy: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
+function CenterConfirm({ title, label, busy, onConfirm, onCancel }: { title: string; label: string; busy: boolean; onConfirm: () => void; onCancel: () => void }) {
   return (
     <div
       role="dialog"
       aria-label={title}
       onClick={onCancel}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 80,
-        background: UA_DIM,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        animation: "ua-fade-in .2s ease both",
-      }}
+      style={{ position: "fixed", inset: 0, zIndex: 80, background: UA_DIM, display: "flex", alignItems: "center", justifyContent: "center", animation: "ua-fade-in .2s ease both" }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        style={{
-          ...UA_SHEET_GROUND,
-          width: "min(260px, calc(100% - 80px))",
-          boxSizing: "border-box",
-          padding: "22px 20px 18px",
-          borderRadius: 20,
-          textAlign: "center",
-          boxShadow: "0 18px 40px -16px rgba(0,0,0,.35)",
-        }}
+        style={{ ...UA_SHEET_GROUND, width: "min(260px, calc(100% - 80px))", boxSizing: "border-box", padding: "22px 20px 18px", borderRadius: 20, textAlign: "center", boxShadow: "0 18px 40px -16px rgba(0,0,0,.35)" }}
       >
-        <div style={{ font: `15px/1.45 ${FONT}`, color: UA.ink }}>{title}</div>
+        <div style={{ font: `15px/1.45 ${FONT}`, color: UA.ink }}><Mid>{title}</Mid></div>
         <button
           type="button"
           className={`ua-tap ${DROP_CLASS}`}
           disabled={busy}
           onClick={onConfirm}
-          style={{
-            ...UA_DROP,
-            display: "block",
-            width: "100%",
-            marginTop: 18,
-            padding: "12px 0",
-            borderRadius: 14,
-            font: `14px/1 ${FONT}`,
-            letterSpacing: ".06em",
-            color: DELETE_INK,
-            cursor: "pointer",
-            opacity: busy ? 0.6 : 1,
-          }}
+          style={{ ...UA_DROP, display: "block", width: "100%", marginTop: 18, padding: "12px 0", borderRadius: 14, font: `14px/1 ${FONT}`, letterSpacing: ".06em", color: DELETE_INK, cursor: "pointer", opacity: busy ? 0.6 : 1 }}
         >
-          <span style={{ display: "inline-block" }}>{label}</span>
+          <span style={{ display: "inline-block" }}><Mid>{label}</Mid></span>
         </button>
       </div>
     </div>
@@ -866,6 +625,7 @@ const SMALL_KEY: CSSProperties = {
 };
 
 const ROW_GO_MS = 170;
+
 const TILE_ICON = 18;
 const TILE_FRAME: Record<"next" | "heart" | "queue" | "share", Frame> = {
   next: { box: "5 4 15.5 17.5" },
@@ -897,19 +657,7 @@ export function SongMenuSheet({
 }) {
   const coverUrl = song.album ? `/api/una-aure?op=cover&id=${encodeURIComponent(song.album)}` : "";
   const tiles: { key: string; icon: ReactNode; label: string; run: () => void }[] = [
-    ...(onNextUp
-      ? [
-          {
-            key: "next-up",
-            icon: <NextUpIcon size={TILE_ICON} color={UA.ink} frame={TILE_FRAME.next} />,
-            label: "下一首播放",
-            run: () => {
-              onNextUp();
-              onClose();
-            },
-          },
-        ]
-      : []),
+    ...(onNextUp ? [{ key: "next-up", icon: <NextUpIcon size={TILE_ICON} color={UA.ink} frame={TILE_FRAME.next} />, label: "下一首播放", run: () => { onNextUp(); onClose(); } }] : []),
     {
       key: "like",
       icon: <HeartIcon size={TILE_ICON} color={liked ? UA_HEART : UA.ink} fill={liked} frame={TILE_FRAME.heart} />,
@@ -919,55 +667,17 @@ export function SongMenuSheet({
         onClose();
       },
     },
-    {
-      key: "queue",
-      icon: <QueueAddIcon size={TILE_ICON} color={UA.ink} frame={TILE_FRAME.queue} />,
-      label: "加入队列",
-      run: () => {
-        onQueue();
-        onClose();
-      },
-    },
-    {
-      key: "share",
-      icon: <ShareIcon size={TILE_ICON} color={UA.ink} frame={TILE_FRAME.share} />,
-      label: "分享歌卡",
-      run: () => {
-        onClose();
-        onShare();
-      },
-    },
+    { key: "queue", icon: <QueueAddIcon size={TILE_ICON} color={UA.ink} frame={TILE_FRAME.queue} />, label: "加入队列", run: () => { onQueue(); onClose(); } },
+    { key: "share", icon: <ShareIcon size={TILE_ICON} color={UA.ink} frame={TILE_FRAME.share} />, label: "分享歌卡", run: () => { onClose(); onShare(); } },
   ];
-
-  const lines: { key: string; icon: ReactNode; text: string; run: () => void }[] = [
+  const lines: { key: string; icon: ReactNode; lift: number; text: string; run: () => void }[] = [
     ...(onAlbum && song.album
-      ? [
-          {
-            key: "album",
-            icon: <AlbumIcon size={22} color={UA.ink} />,
-            text: `专辑：${song.albumName || song.title}`,
-            run: () => {
-              onClose();
-              onAlbum();
-            },
-          },
-        ]
+      ? [{ key: "album", icon: <AlbumIcon size={22} color={UA.ink} />, lift: 1.1, text: `专辑：${song.albumName || song.title}`, run: () => { onClose(); onAlbum(); } }]
       : []),
     ...(onArtist && song.singerMid
-      ? [
-          {
-            key: "artist",
-            icon: <SingerIcon size={22} color={UA.ink} />,
-            text: `歌手：${song.artist}`,
-            run: () => {
-              onClose();
-              onArtist();
-            },
-          },
-        ]
+      ? [{ key: "artist", icon: <SingerIcon size={22} color={UA.ink} />, lift: 1.45, text: `歌手：${song.artist}`, run: () => { onClose(); onArtist(); } }]
       : []),
   ];
-
   return (
     <Sheet latin="Options" title={song.title} label={`${song.title} 的选项`} onClose={onClose} bare {...UA_SHEET}>
       <div style={{ padding: "10px 10px 0", display: "flex", flexDirection: "column", color: UA.ink }}>
@@ -978,8 +688,8 @@ export function SongMenuSheet({
             )}
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ ...ONE_LINE, font: `18px/1.35 ${FONT}`, color: UA.ink }}>{song.title}</div>
-            <div style={{ ...ONE_LINE, marginTop: 2, font: `13px/1.45 ${FONT}`, color: UA.soft }}>{song.artist}</div>
+            <div style={{ ...ONE_LINE, font: `18px/1.35 ${FONT}`, color: UA.ink }}><Mid>{song.title}</Mid></div>
+            <div style={{ ...ONE_LINE, marginTop: 2, font: `13px/1.45 ${FONT}`, color: UA.soft }}><Mid>{song.artist}</Mid></div>
           </div>
         </div>
 
@@ -990,33 +700,12 @@ export function SongMenuSheet({
               type="button"
               onTouchStart={() => undefined}
               onClick={() => setTimeout(tile.run, ROW_GO_MS)}
-              style={{
-                border: 0,
-                background: "none",
-                padding: 0,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 7,
-                cursor: "pointer",
-                WebkitTapHighlightColor: "transparent",
-              }}
+              style={{ border: 0, background: "none", padding: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 7, cursor: "pointer", WebkitTapHighlightColor: "transparent" }}
             >
-              <span
-                data-cp="big"
-                style={{
-                  width: 60,
-                  height: 60,
-                  borderRadius: 18,
-                  background: "var(--ua-tile)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
+              <span data-cp="big" style={{ width: 60, height: 60, borderRadius: 18, background: "var(--ua-tile)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 {tile.icon}
               </span>
-              <span style={{ font: `12px/1.3 ${FONT}`, color: UA.ink, whiteSpace: "normal" }}>{tile.label}</span>
+              <span style={{ font: `12px/1.3 ${FONT}`, color: UA.ink, whiteSpace: "normal" }}><Mid>{tile.label}</Mid></span>
             </button>
           ))}
         </div>
@@ -1028,23 +717,10 @@ export function SongMenuSheet({
                 key={line.key}
                 type="button"
                 onClick={() => setTimeout(line.run, ROW_GO_MS)}
-                style={{
-                  height: 50,
-                  border: 0,
-                  background: "none",
-                  padding: "0 4px",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  textAlign: "left",
-                  cursor: "pointer",
-                  WebkitTapHighlightColor: "transparent",
-                }}
+                style={{ height: 50, border: 0, background: "none", padding: "0 4px", display: "flex", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer", WebkitTapHighlightColor: "transparent" }}
               >
-                <span style={{ flex: "none", display: "flex" }}>{line.icon}</span>
-                <span style={{ flex: 1, minWidth: 0, ...ONE_LINE, font: `15px/50px ${FONT}`, color: UA.ink }}>
-                  {line.text}
-                </span>
+                <span style={{ flex: "none", display: "flex", transform: `translateY(-${line.lift}px)` }}>{line.icon}</span>
+                <span style={{ flex: 1, minWidth: 0, ...ONE_LINE, font: `15px/50px ${FONT}`, color: UA.ink }}><Mid>{line.text}</Mid></span>
               </button>
             ))}
           </div>

@@ -108,11 +108,12 @@ const SHEET_INPUT: CSSProperties = {
 /**
  * Row icons share one 18px box (24 grid, 1.5 line) and are drawn to the same 16-unit ink box,
  * centred in the grid. They sit on the ink centre of the 15px row text, not on its line box:
- * with Spectral as the primary font and Noto Serif SC for the CJK run (line-height normal), the
- * CJK ink centre is 0.6px above the line box centre (measured from the bundled font metrics).
+ * with Spectral as the primary font and Noto Serif SC for the CJK run (line-height 1.5 from the
+ * Tailwind base), the CJK ink centre is 0.3px above the line box centre (computed from the
+ * bundled fonts' metrics and the average ink box of the row's glyphs).
  * `nudge` moves an icon by its main body instead of its outer box (a speech bubble by its body).
  */
-const ROW_TEXT_MID = -0.6;
+const ROW_TEXT_MID = -0.3;
 
 function RowIcon({
   children,
@@ -182,7 +183,6 @@ export function SettingsView({
   onLogout,
 }: {
   onBack: () => void;
-  onHome?: () => void;
   onOpenDebug?: () => void;
   onImportFile: (file: File) => Promise<void>;
   onLogout: () => void;

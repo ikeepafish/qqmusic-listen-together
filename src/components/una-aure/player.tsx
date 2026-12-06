@@ -44,7 +44,7 @@ import {
   SongMenuSheet,
   type ShareTarget,
 } from "./sheets.tsx";
-import { TOP_KEYS_TOP } from "./top-keys.tsx";
+import { setGoHome, TOP_KEYS_TOP } from "./top-keys.tsx";
 import {
   ArtistView,
   FollowedSingersView,
@@ -220,6 +220,7 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
   const goHome = useCallback(() => {
     setStack([{ kind: "home" }]);
   }, []);
+  useEffect(() => setGoHome(goHome), [goHome]);
 
   const toPlayer = useCallback(() => {
     setStack((s) => {
@@ -657,7 +658,6 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
   const rootStyle = useMemo(() => uaVars(night, "pink"), [night]);
   const listProps = {
     onBack: popRoute,
-    onHome: goHome,
     onPick: handlePickSong,
     onPlayAll: handlePlayAll,
     onNextUp: playNext,
@@ -674,6 +674,7 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
     >
       <CoverBackdrop
         ground={night ? palette.night : palette.day}
+        dayImage={palette.dayImage}
         night={night}
         veil={onPlayerPage ? "player" : "list"}
         lotus={expired || baseRoute.kind === "settings"}
@@ -748,7 +749,6 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
             loading={loadingSingers}
             onLoadMore={loadMoreSingers}
             onBack={popRoute}
-            onHome={goHome}
             onOpenArtist={openArtist}
             onSearch={() => searchIn("singers", "singer")}
           />
@@ -761,7 +761,6 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
             tab={baseRoute.tab ?? "own"}
             onTab={retab}
             onBack={popRoute}
-            onHome={goHome}
             onOpen={(pl) => pushRoute({ kind: "playlist", id: pl.id, title: pl.title })}
             onSearch={() => searchIn(baseRoute.tab === "fav" ? "playlists-fav" : "playlists-own", "playlist")}
           />
@@ -806,7 +805,7 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
 
         {baseRoute.kind === "sealed" && (
           <div className="ua-scroll">
-            <SubTopBar title="Shares" sub="分享" onBack={popRoute} onHome={goHome} onSearch={() => searchIn("sealed")} />
+            <SubTopBar title="Shares" sub="分享" onBack={popRoute} onSearch={() => searchIn("sealed")} />
             <div style={{ padding: "4px 26px 0" }}>
               <SealedList names={names} onEdit={editSealed} />
             </div>
@@ -818,7 +817,6 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
             mid={baseRoute.mid}
             initialName={baseRoute.name}
             onBack={popRoute}
-            onHome={goHome}
             onPick={handlePickSong}
             onPlayAll={handlePlayAll}
             onOpenAlbum={openAlbum}
@@ -844,7 +842,6 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
             {...(baseRoute.only ? { only: baseRoute.only } : {})}
             {...(searchPool !== undefined ? { pool: searchPool } : {})}
             onBack={popRoute}
-            onHome={goHome}
             onPick={handlePickSong}
             onOpenArtist={openArtist}
             onOpenAlbum={openAlbum}
@@ -857,7 +854,6 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
         {baseRoute.kind === "stats" && (
           <StatsView
             onBack={popRoute}
-            onHome={goHome}
             onPick={handlePickSong}
             onPlayAll={handlePlayAll}
             onNextUp={playNext}
@@ -870,14 +866,13 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
         {baseRoute.kind === "settings" && (
           <SettingsView
             onBack={popRoute}
-            onHome={goHome}
             onOpenDebug={() => pushRoute({ kind: "debug" })}
             onImportFile={handleImportFile}
             onLogout={onLogout}
           />
         )}
 
-        {baseRoute.kind === "debug" && <DebugView onBack={popRoute} onHome={goHome} />}
+        {baseRoute.kind === "debug" && <DebugView onBack={popRoute} />}
       </div>
 
       {currentRoute.kind === "player" && current && (
@@ -891,7 +886,6 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
           shares={currentMarks?.shares ?? 0}
           ear={live && live.player.queue[live.player.index]?.song.mid === current.song.mid ? live.ear : null}
           onBack={popRoute}
-          onHome={goHome}
           onOpenLyrics={() => pushRoute({ kind: "lyrics" })}
           onOpenNotes={() => pushRoute({ kind: "lyrics", pick: true })}
           onJumpNote={(stamp) => pushRoute({ kind: "lyrics", focusAt: stamp })}
@@ -921,7 +915,6 @@ export function UnaAure({ onLogout }: { onLogout: () => void }) {
           picking={Boolean(currentRoute.pick)}
           {...(currentRoute.focusAt !== undefined ? { focusAt: currentRoute.focusAt } : {})}
           onBack={popRoute}
-          onHome={goHome}
           onSeek={una.seek}
           onTogglePlay={una.toggle}
           onAddNote={(lines, atPos, text) => handleAddNote(current.song.mid, lines, atPos, text)}

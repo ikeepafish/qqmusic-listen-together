@@ -41,20 +41,37 @@ export function HomeIcon({ size = 18, color = "currentColor" }: IconProps) {
   );
 }
 
-/** Edit pencil icon (matches action-bar edit glyph). */
-export function EditActionIcon({ size = 15, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5.5 18.5l3.6-.8 9.6-9.6-2.8-2.8-9.6 9.6zM14.4 6.8l2.8 2.8" />
-    </svg>
-  );
-}
+/**
+ * Edit / delete glyphs for small row keys: same drawing, fit and line weight as the message
+ * action bar they come from (pencil from Lucide, ISC). `fit` = [scale, centre x, centre y]
+ * in the 24 grid; the line stays 1.0625px on screen whatever the size.
+ */
+const ACTION_LINES = {
+  edit: {
+    fit: [0.825, 12, 12],
+    draw: (
+      <>
+        <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+        <path d="m15 5 4 4" />
+      </>
+    ),
+  },
+  delete: {
+    fit: [1.224, 12, 12.2],
+    draw: <path d="M6 7.5h12M9.8 7.5V5.6h4.4v1.9M7.4 7.5l.8 11.3h7.6l.8-11.3M10.5 10.8v5M13.5 10.8v5" />,
+  },
+} as const;
+const ACTION_LINE_PX = (1.5 * 17) / 24;
 
-/** Trash delete icon (matches action-bar delete glyph). */
-export function DeleteActionIcon({ size = 15, color = "currentColor" }: IconProps) {
+export function ActionGlyph({ action, size, color = "currentColor" }: { action: keyof typeof ACTION_LINES; size: number; color?: string }) {
+  const { fit, draw } = ACTION_LINES[action];
+  const [k, cx, cy] = fit;
+  const stroke = (ACTION_LINE_PX * 24) / size;
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M6 7.5h12M9.8 7.5V5.6h4.4v1.9M7.4 7.5l.8 11.3h7.6l.8-11.3M10.5 10.8v5M13.5 10.8v5" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" style={{ flex: "none", color }}>
+      <g transform={`translate(12 12) scale(${k}) translate(${-cx} ${-cy})`} strokeWidth={stroke / k}>
+        {draw}
+      </g>
     </svg>
   );
 }

@@ -1,4 +1,5 @@
 import { memo } from "react";
+
 import { LOTUS } from "../ui/palette.ts";
 import { hsl, UA_LOTUS_NIGHT, UA_VEIL, type Ground } from "./look.ts";
 
@@ -23,26 +24,23 @@ function blobs(ground: Ground): string {
     .join(", ");
 }
 
-const lotusGround = (top: string, mid: string, end: string) =>
-  `radial-gradient(130% 62% at 50% 0%, ${top} 0%, ${mid} 46%, ${end} 100%)`;
+const lotusGround = (top: string, mid: string, end: string) => `radial-gradient(130% 62% at 50% 0%, ${top} 0%, ${mid} 46%, ${end} 100%)`;
+const LOTUS_DAY = { backgroundImage: lotusGround(LOTUS.hex.gradientTop, LOTUS.hex.gradientMid, LOTUS.hex.rosePetal), backgroundColor: LOTUS.hex.rosePetal };
+const LOTUS_NIGHT = { backgroundImage: lotusGround(UA_LOTUS_NIGHT.top, UA_LOTUS_NIGHT.mid, UA_LOTUS_NIGHT.end), backgroundColor: UA_LOTUS_NIGHT.end };
 
-const LOTUS_DAY = {
-  backgroundImage: lotusGround(LOTUS.hex.gradientTop, LOTUS.hex.gradientMid, LOTUS.hex.rosePetal),
-  backgroundColor: LOTUS.hex.rosePetal,
-};
-
-const LOTUS_NIGHT = {
-  backgroundImage: lotusGround(UA_LOTUS_NIGHT.top, UA_LOTUS_NIGHT.mid, UA_LOTUS_NIGHT.end),
-  backgroundColor: UA_LOTUS_NIGHT.end,
-};
+function dayGround(image: string, base: string) {
+  return { backgroundImage: `url(${image})`, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat", backgroundColor: base };
+}
 
 export const CoverBackdrop = memo(function CoverBackdrop({
   ground,
+  dayImage,
   night,
   veil,
   lotus,
 }: {
   ground: Ground;
+  dayImage: string | null;
   night: boolean;
   veil: "player" | "list";
   lotus: boolean;
@@ -51,10 +49,9 @@ export const CoverBackdrop = memo(function CoverBackdrop({
     ? night
       ? LOTUS_NIGHT
       : LOTUS_DAY
-    : {
-        backgroundImage: `${UA_VEIL[veil][night ? "night" : "day"]}, ${blobs(ground)}`,
-        backgroundColor: hsl(ground.base),
-      };
+    : !night && dayImage
+      ? dayGround(dayImage, hsl(ground.base))
+      : { backgroundImage: `${UA_VEIL[veil][night ? "night" : "day"]}, ${blobs(ground)}`, backgroundColor: hsl(ground.base) };
   return (
     <div
       aria-hidden="true"

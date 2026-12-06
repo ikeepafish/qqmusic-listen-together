@@ -1,13 +1,12 @@
 import type { CSSProperties } from "react";
+
 import { LOTUS, NIGHT, PINK_TONES } from "../ui/palette.ts";
 
-/** HSL tuple with each channel normalized to 0..1. */
 export type HSL = [number, number, number];
 export type Ground = { base: HSL; blobs: HSL[] };
 
 const INK_RGB = { day: "93,85,96", night: "236,230,220" } as const;
 
-/** SongTicket paper colors (consistent light paper in both day and night modes). */
 export const TICKET = {
   ink: "#5d5560",
   soft: "rgba(93,85,96,.6)",
@@ -21,14 +20,8 @@ export const UA_DIM = "rgba(20,16,22,.38)";
 export const UA_SHEET_TONE = { main: "var(--ua-ink)", soft: "var(--ua-soft)", keyY: 1 } as const;
 
 const SHEET_GLASS = {
-  day: {
-    bg: "rgba(255,255,255,.58)",
-    shadow: "inset 0 0 0 1px rgba(255,255,255,.72), 0 -10px 40px -14px rgba(60,50,60,.22)",
-  },
-  night: {
-    bg: "rgba(30,28,36,.55)",
-    shadow: "inset 0 0 0 .5px rgba(255,255,255,.10), 0 -12px 40px -14px rgba(0,0,0,.6)",
-  },
+  day: { bg: "rgba(255,255,255,.58)", shadow: "inset 0 0 0 1px rgba(255,255,255,.72), 0 -10px 40px -14px rgba(60,50,60,.22)" },
+  night: { bg: "rgba(30,28,36,.55)", shadow: "inset 0 0 0 .5px rgba(255,255,255,.10), 0 -12px 40px -14px rgba(0,0,0,.6)" },
 } as const;
 
 export const UA_SHEET_GROUND: CSSProperties = {
@@ -38,41 +31,24 @@ export const UA_SHEET_GROUND: CSSProperties = {
   boxShadow: "var(--ua-sheet-shadow)",
 };
 
-/** Solid heart accent for liked tracks. */
 export const UA_HEART = "#c98d9c";
 
-/** Lyric note author accents (rose-grey for user, mist-blue for AI). */
 export const UA_NOTE_INK = { her: "#b9788a", him: "#6f86ad" } as const;
 
 export const UA_EMPTY = { day: "#ece6e8", night: "#2b2a33" } as const;
 
 export const UA_LOTUS_NIGHT = { top: "#3a3045", mid: "#2a2433", end: "#1f1b26" } as const;
 
-export const UA_DEFAULT = {
-  base: "#f6f2f6",
-  blobs: ["#e9c6dc", "#c9d4ec", "#f0cfd8", "#f3e4c8", "#d6cdea"],
-} as const;
+export const UA_DEFAULT = { base: "#f6f2f6", blobs: ["#e9c6dc", "#c9d4ec", "#f0cfd8", "#f3e4c8", "#d6cdea"] } as const;
 
 export const UA_VEIL = {
-  player: {
-    day: "linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08))",
-    night: "linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.12))",
-  },
-  list: {
-    day: "linear-gradient(rgba(255,255,255,.42), rgba(255,255,255,.42))",
-    night: "linear-gradient(rgba(12,16,20,.32), rgba(12,16,20,.32))",
-  },
+  player: { day: "linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08))", night: "linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.12))" },
+  list: { day: "linear-gradient(rgba(255,255,255,.42), rgba(255,255,255,.42))", night: "linear-gradient(rgba(12,16,20,.32), rgba(12,16,20,.32))" },
 } as const;
 
-export const UA_MENU_GROUND = {
-  day: "rgba(250,248,249,.86)",
-  night: "rgba(43,42,51,.86)",
-} as const;
+export const UA_MENU_GROUND = { day: "rgba(250,248,249,.86)", night: "rgba(43,42,51,.86)" } as const;
 
-const LIFT_SHADOW = {
-  day: "0 8px 20px -10px rgba(60,50,60,.28)",
-  night: "0 8px 20px -10px rgba(0,0,0,.5)",
-} as const;
+const LIFT_SHADOW = { day: "0 8px 20px -10px rgba(60,50,60,.28)", night: "0 8px 20px -10px rgba(0,0,0,.5)" } as const;
 
 const GLASS = {
   day: {
@@ -132,6 +108,8 @@ export function uaVars(night: boolean, dayTone: "pink" | "purple" | null = "pink
     "--ua-bead": night ? "rgba(255,255,255,.10)" : "rgba(255,255,255,.34)",
     "--ua-knob": night ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.8)",
     "--ua-on-ink": night ? "#141016" : "#faf8f9",
+    "--ua-night-key": night ? "rgba(255,255,255,.10)" : "initial",
+    "--ua-night-edge": night ? "inset 0 0 0 .5px rgba(255,255,255,.12)" : "initial",
   } as CSSProperties;
 }
 
@@ -185,7 +163,6 @@ export const UA_ROW_KEY: CSSProperties = {
   color: "var(--ua-soft)",
   cursor: "pointer",
 };
-
 export const UA_ROW_ICON = 18;
 
 export function hsl([h, s, l]: HSL, a = 1): string {
@@ -194,11 +171,5 @@ export function hsl([h, s, l]: HSL, a = 1): string {
 
 export const UA_PILL = {
   on: { ...UA_GLASS, color: "var(--ua-ink)" },
-  off: {
-    background: "transparent",
-    boxShadow: "none",
-    backdropFilter: "none",
-    WebkitBackdropFilter: "none",
-    color: "var(--ua-soft)",
-  },
+  off: { background: "transparent", boxShadow: "none", backdropFilter: "none", WebkitBackdropFilter: "none", color: "var(--ua-soft)" },
 } satisfies { on: CSSProperties; off: CSSProperties };

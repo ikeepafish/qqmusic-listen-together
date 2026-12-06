@@ -36,10 +36,10 @@ SOFTWARE.
 
 ---
 
-## 2. Lucide (`external-link` icon)
+## 2. Lucide icons
 
 - **Source**: https://github.com/lucide-icons/lucide
-- **Files**: `src/components/una-aure/una-icons.tsx` (`ShareIcon`)
+- **Files**: `src/components/una-aure/una-icons.tsx` (`ShareIcon` = external-link, `NoteBubblesIcon` = messages-square, `ActionGlyph` edit = pencil)
 - **License**: ISC License / MIT License (`src/components/una-aure/LICENSE-lucide`)
 
 ```text
@@ -86,7 +86,39 @@ SOFTWARE.
 
 ---
 
-## 3. `@jixun/qmweb-sign` (npm dependency)
+## 3. Phosphor Icons (Regular: `x`, `check`, `caret-left`)
+
+- **Source**: https://github.com/phosphor-icons/core
+- **Files**: `src/components/ui/sheet.tsx` (`KEY_ICON`, the round keys at the top of sheets)
+- **License**: MIT License (`src/components/ui/LICENSE-phosphor`)
+
+```text
+MIT License
+
+Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+---
+
+## 4. `@jixun/qmweb-sign` (npm dependency)
 
 - **Source**: https://github.com/jixunmoe/qmweb-sign
 - **License**: MIT License
@@ -117,7 +149,7 @@ SOFTWARE.
 
 ---
 
-## 4. Bundled Fonts (SIL Open Font License 1.1)
+## 5. Bundled Fonts (SIL Open Font License 1.1)
 
 All bundled font files in `public/fonts/` are distributed under the **SIL Open Font License, Version 1.1**. Each font directory also includes its standalone `OFL.txt` file:
 
@@ -220,7 +252,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ---
 
-## 5. Reference Credits (Non-Code / Non-Bundled)
+## 6. Reference Credits (Non-Code / Non-Bundled)
 
 - **QQ Music Web Integration Concept**: Esther (https://www.xiaohongshu.com/discovery/item/6adcd16900000000240359f3)
 - **Playlist Song Type Mapping Rule**: Referenced rule summary in `L-1124/QQMusicApi#306` (reimplemented independently in TypeScript)

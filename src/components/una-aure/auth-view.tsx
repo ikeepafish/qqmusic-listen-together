@@ -83,6 +83,7 @@ export function AuthView({
     >
       <CoverBackdrop
         ground={night ? DEFAULT_PALETTE.night : DEFAULT_PALETTE.day}
+        dayImage={null}
         night={night}
         veil="list"
         lotus={true}

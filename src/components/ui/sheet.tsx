@@ -43,7 +43,7 @@ const HANDLE_H = 18;
 export const SHEET_HANDLE_H = HANDLE_H;
 const CARD_EASE = "cubic-bezier(.22,1,.36,1)";
 const CARD_SETTLE = `height .34s ${CARD_EASE}`;
-const ROUND_AMP = "1.4";
+const ROUND_AMP = "1.8";
 
 type Gesture = {
   startY: number;
@@ -347,7 +347,7 @@ function GlassCard({
         onClick={onClose}
         style={{
           ...COVER_BACKDROP,
-          background: "rgba(30,24,32,.18)",
+          background: "rgba(140,112,122,.12)",
           animation: "ua-fade-in .42s ease both",
         }}
       />
@@ -552,6 +552,19 @@ function CardPage({
   );
 }
 
+/**
+ * Phosphor Icons, Regular weight (MIT, see LICENSE-phosphor next to this file): x, check, caret-left.
+ * 256 grid, filled paths.
+ */
+const KEY_ICON = {
+  close: "M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z",
+  check: "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z",
+  back: "M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z",
+} as const;
+
+/** The ✓ and ‹ ink is not centred in its grid; these move it back (measured). */
+const KEY_ICON_NUDGE = { close: undefined, check: "translate(-0.3px, -0.56px)", back: "translateX(0.56px)" } as const;
+
 function CardKey({
   label,
   kind,
@@ -589,30 +602,15 @@ function CardKey({
         opacity: disabled ? 0.45 : 1,
         WebkitTapHighlightColor: "transparent",
         ...(y ? { position: "relative", top: y } : {}),
-        background: "var(--ua-glass, rgba(255,255,255,.55))",
-        boxShadow: "var(--ua-glass-shadow, inset 0 0 0 .5px rgba(255,255,255,.8))",
-        color,
+        background: "var(--ua-night-key, rgba(255,255,255,.5))",
+        boxShadow: "var(--ua-night-edge, inset 0 0 0 1px rgba(255,255,255,.8))",
       }}
     >
-      <svg
-        width={18}
-        height={18}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.7}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {kind === "close" ? (
-          <path d="M6 6l12 12M18 6L6 18" />
-        ) : kind === "back" ? (
-          <path d="M15 5l-7 7 7 7" />
-        ) : (
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        )}
-      </svg>
+      <span style={{ display: "flex", transform: KEY_ICON_NUDGE[kind] }}>
+        <svg width={18} height={18} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false" style={{ flex: "none", color }}>
+          <path d={KEY_ICON[kind]} />
+        </svg>
+      </span>
     </button>
   );
 }

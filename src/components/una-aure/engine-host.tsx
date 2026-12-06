@@ -103,35 +103,64 @@ export function UnaEngineHost() {
   }, [cur, player.play]);
 
   // Lock-screen / Control Center Media Session metadata & controls
+  // Lock screen / control centre: title, artist, cover. Reset only when the song changes (a poll
+  // returning the same song leaves it alone). The page fetches the cover itself and hands the
+  // system a data URL: when the song changes in the background the system often fails to fetch
+  // the URL on its own and keeps a blank image. If the cover cannot be fetched yet, retry later.
   const song = cur?.song;
+  const hasSong = Boolean(song);
+  const title = song?.title ?? "";
+  const artist = song?.artist ?? "";
+  const albumName = song?.albumName ?? "";
+  const album = song?.album ?? "";
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
     const ms = navigator.mediaSession;
-    if (!song) {
+    if (!hasSong) {
       ms.metadata = null;
       ms.playbackState = "none";
       return;
     }
-    ms.metadata = new MediaMetadata({
-      title: song.title,
-      artist: song.artist,
-      album: song.albumName ?? "",
-      artwork: song.album
-        ? [
-            {
-              src: `/api/una-aure?op=cover&id=${encodeURIComponent(song.album)}&size=s`,
-              sizes: "150x150",
-              type: "image/jpeg",
-            },
-            {
-              src: `/api/una-aure?op=cover&id=${encodeURIComponent(song.album)}`,
-              sizes: "500x500",
-              type: "image/jpeg",
-            },
-          ]
-        : [],
-    });
-  }, [song]);
+    const meta = (artwork: MediaImage[]) => new MediaMetadata({ title, artist, album: albumName, artwork });
+    ms.metadata = meta([]);
+    if (!album) return;
+    const urls: [string, string][] = [
+      [`/api/una-aure?op=cover&id=${encodeURIComponent(album)}`, "500x500"],
+      [`/api/una-aure?op=cover&id=${encodeURIComponent(album)}&size=s`, "150x150"],
+    ];
+    let gone = false;
+    let timer = 0;
+    let tries = 0;
+    const asDataUrl = (blob: Blob) =>
+      new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => (typeof r.result === "string" ? resolve(r.result) : reject(new Error("read")));
+        r.onerror = () => reject(new Error("read"));
+        r.readAsDataURL(blob);
+      });
+    const grab = async (url: string) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      return asDataUrl(await res.blob());
+    };
+    const load = async () => {
+      for (const [url, sizes] of urls) {
+        const src = await grab(url).catch(() => "");
+        if (gone) return;
+        if (src) {
+          ms.metadata = meta([{ src, sizes, type: "image/jpeg" }]);
+          return;
+        }
+      }
+      tries += 1;
+      if (tries < 8) timer = window.setTimeout(() => void load(), Math.min(60_000, 3_000 * 2 ** (tries - 1)));
+    };
+    void load();
+    return () => {
+      gone = true;
+      window.clearTimeout(timer);
+    };
+  }, [hasSong, title, artist, albumName, album]);
 
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
