@@ -475,6 +475,12 @@ export function PlayerView({
   );
 }
 
+/**
+ * The lyrics scroller fades out at both ends, so a line scrolled up is not cut in half under the title
+ * row: 18 on top (the scroller's own top padding, so nothing fades at rest), 36 into the progress row.
+ */
+const LYRICS_FADE = "linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 36px), transparent 100%)";
+
 const FOLLOW_PAUSE_MS = 3000;
 
 const LINE_BOX = { now: { size: 21, lh: 29, dy: 2.5 }, rest: { size: 16, lh: 23, dy: 2 } } as const;
@@ -745,7 +751,7 @@ export function LyricsView({
           onWheel={() => {
             handScrollUntil.current = Date.now() + FOLLOW_PAUSE_MS;
           }}
-          style={{ position: "relative", flex: 1, minHeight: 0, overflowY: "auto", padding: `18px ${KEY_INK_RIGHT - CIRCLE_INSET}px 40vh 26px`, display: "flex", flexDirection: "column" }}
+          style={{ position: "relative", flex: 1, minHeight: 0, overflowY: "auto", padding: `18px ${KEY_INK_RIGHT - CIRCLE_INSET}px 40vh 26px`, display: "flex", flexDirection: "column", WebkitMaskImage: LYRICS_FADE, maskImage: LYRICS_FADE }}
         >
           {lyrics.map((line, i) => {
             const dist = Math.abs(i - activeIdx);
