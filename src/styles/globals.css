@@ -1,0 +1,154 @@
+@import "tailwindcss";
+@source not "../../README.md";
+@source not "../../THIRD_PARTY_NOTICES.md";
+
+@import "./fonts/lxgw-wenkai.css";
+@import "./fonts/noto-serif-sc.css";
+@import "./fonts/noto-serif-kr.css";
+@import "./fonts/spectral.css";
+@import "./fonts/alex-brush.css";
+@import "./fonts/parisienne.css";
+
+@theme {
+  --spacing-safe-t: var(--ua-safe-top);
+  --spacing-safe-b: var(--ua-safe-bottom);
+  --spacing-safe-l: env(safe-area-inset-left, 0px);
+  --spacing-safe-r: env(safe-area-inset-right, 0px);
+
+  --font-system: "Spectral", -apple-system, "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-apple: -apple-system, "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-wenkai: "LXGW WenKai", "LXGW WenKai TC", var(--font-system);
+  --font-song: "Spectral", "Noto Serif SC", "Noto Serif KR", var(--font-system);
+  --font-latin: "Spectral", serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+:root {
+  --ua-cover: calc(100lvh + env(safe-area-inset-top, 0px));
+  --ua-safe-top: env(safe-area-inset-top, 0px);
+  --ua-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ua-nav-inset: calc(var(--ua-safe-bottom) + 16px);
+
+  --cp-knob-on: ua-knob-jelly-on 0.56s cubic-bezier(0.3, 0.7, 0.4, 1);
+  --cp-knob-off: ua-knob-jelly-off 0.56s cubic-bezier(0.3, 0.7, 0.4, 1);
+  --cp-caramel: rgba(255, 255, 255, 0.62);
+}
+
+html {
+  color-scheme: light;
+  overflow-x: clip;
+  min-height: var(--ua-cover);
+  overscroll-behavior: none;
+  background-color: #f6f2f6;
+}
+
+html[data-ua-night-doc] {
+  color-scheme: dark;
+  background-color: #1f1b26;
+}
+
+/* 输入框聚焦时文档不额外撑高，避免移动端键盘弹起后视口把固定层推走 */
+html:has(:is(textarea, input, [contenteditable]):focus),
+html:has(:is(textarea, input, [contenteditable]):focus) body {
+  min-height: 0;
+}
+
+body {
+  min-height: var(--ua-cover);
+  margin: 0;
+  color: #5d5560;
+  font-family: var(--font-song);
+  font-variant-numeric: lining-nums;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes ua-sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes ua-card-page-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes ua-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ua-knob-jelly-on {
+  0% { scale: 1 1; }
+  28% { scale: 1.26 0.84; }
+  56% { scale: 0.9 1.1; }
+  78% { scale: 1.04 0.97; }
+  100% { scale: 1 1; }
+}
+
+@keyframes ua-knob-jelly-off {
+  0% { scale: 1 1; }
+  28% { scale: 1.26 0.84; }
+  56% { scale: 0.9 1.1; }
+  78% { scale: 1.04 0.97; }
+  100% { scale: 1 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --cp-knob-on: none;
+    --cp-knob-off: none;
+  }
+  .ua-card,
+  .ua-card-root,
+  .ua-card-page {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 按钮按下只缩内部子元素，外框尺寸不变，防止移动端落点偏移导致按两下 */
+.ua-tap {
+  transition: opacity 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.ua-tap > * {
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ua-tap:active {
+  opacity: 0.55;
+}
+.ua-tap:active > * {
+  transform: scale(0.84);
+}
+
+/* 水珠按钮按下向外荡开一圈亮边，按钮框本身不缩放 */
+.ua-drop {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.ua-drop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 9px rgba(255, 255, 255, 0);
+  transition: box-shadow 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ua-drop:active:not(:disabled)::after {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9);
+  transition: none;
+}
