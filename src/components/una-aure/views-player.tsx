@@ -26,6 +26,14 @@ import {
   ShareIcon,
 } from "./una-icons.tsx";
 
+/**
+ * Extra space above the play row so it sits midway between the thin progress line and the ink of the
+ * bottom icons: 26 still hangs under the line (8 + the 18 time row), the icons' ink starts 31 into the
+ * bottom bar (16 on top + a 24 glyph inked from 3 in its 48 cell). The row is centred in the rest, so
+ * the top gets 31 − 26 = 5 more. At least 12 on each side.
+ */
+const CONTROLS_GAP_FIX = 5;
+
 const ROUND = (size: number) =>
   ({
     width: size,
@@ -358,19 +366,22 @@ export function PlayerView({
           </div>
         </div>
 
-        <div style={{ marginTop: 30, display: "flex", alignItems: "center", justifyContent: "center", gap: 36 }}>
-          <button type="button" aria-label="上一首" onClick={onPrev} className={DROP_CLASS} style={{ ...UA_DROP, ...ROUND(52) }}>
-            <PrevIcon size={26} color={fg} />
-          </button>
-          <button type="button" aria-label={playing ? "暂停" : "播放"} onClick={onTogglePlay} className={DROP_CLASS} style={{ ...UA_KNOB, border: 0, ...ROUND(68) }}>
-            {playing ? <PauseIcon size={32} color={fg} /> : <PlayIcon size={32} color={fg} />}
-          </button>
-          <button type="button" aria-label="下一首" onClick={onNext} className={DROP_CLASS} style={{ ...UA_DROP, ...ROUND(52) }}>
-            <NextIcon size={26} color={fg} />
-          </button>
+        {/* Prev / play / next, centred in the gap between the thin progress line and the bottom icons (`CONTROLS_GAP_FIX`). */}
+        <div style={{ flex: "1 0 auto", display: "flex", alignItems: "center", justifyContent: "center", padding: `${12 + CONTROLS_GAP_FIX}px 0 12px` }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 36 }}>
+            <button type="button" aria-label="上一首" onClick={onPrev} className={DROP_CLASS} style={{ ...UA_DROP, ...ROUND(52) }}>
+              <PrevIcon size={26} color={fg} />
+            </button>
+            <button type="button" aria-label={playing ? "暂停" : "播放"} onClick={onTogglePlay} className={DROP_CLASS} style={{ ...UA_KNOB, border: 0, ...ROUND(68) }}>
+              {playing ? <PauseIcon size={32} color={fg} /> : <PlayIcon size={32} color={fg} />}
+            </button>
+            <button type="button" aria-label="下一首" onClick={onNext} className={DROP_CLASS} style={{ ...UA_DROP, ...ROUND(52) }}>
+              <NextIcon size={26} color={fg} />
+            </button>
+          </div>
         </div>
 
-        <div style={{ position: "relative", marginTop: "auto", display: "flex", justifyContent: "space-between", padding: "16px 4px 0" }}>
+        <div style={{ position: "relative", display: "flex", justifyContent: "space-between", padding: "16px 4px 0" }}>
           <div style={{ position: "relative" }}>
             <button
               type="button"

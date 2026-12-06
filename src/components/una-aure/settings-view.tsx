@@ -108,12 +108,11 @@ const SHEET_INPUT: CSSProperties = {
 /**
  * Row icons share one 18px box (24 grid, 1.5 line) and are drawn to the same 16-unit ink box,
  * centred in the grid. They sit on the ink centre of the 15px row text, not on its line box:
- * with Spectral as the primary font and Noto Serif SC for the CJK run (line-height 1.5 from the
- * Tailwind base), the CJK ink centre is 0.3px above the line box centre (computed from the
- * bundled fonts' metrics and the average ink box of the row's glyphs).
+ * the Noto Serif SC ink sits 0.7px above the line box centre (measured on WebKit screenshots; with a
+ * fixed line-height this offset does not depend on the line-height).
  * `nudge` moves an icon by its main body instead of its outer box (a speech bubble by its body).
  */
-const ROW_TEXT_MID = -0.3;
+const ROW_TEXT_MID = -0.7;
 
 function RowIcon({
   children,
@@ -143,11 +142,10 @@ function RowIcon({
 }
 
 /**
- * Two-line rows (address / bearer) are top-aligned: the 15px title has line-height 22, whose
- * line box comes out 24px tall with the CJK ink centre 11.73px from its top, so an 18px icon
- * starts 2.73px down (top = 2.73 minus ROW_TEXT_MID, which RowIcon adds back).
+ * Two-line rows (address / bearer) are top-aligned: the icon is centred on the 22px first line,
+ * and RowIcon's `ROW_TEXT_MID` lifts it onto the ink centre as in the one-line rows.
  */
-const TWO_LINE_ICON_TOP = 2.73 - ROW_TEXT_MID;
+const TWO_LINE_ICON_TOP = (22 - 18) / 2;
 
 function RowChevron() {
   return (

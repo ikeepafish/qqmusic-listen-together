@@ -164,7 +164,16 @@ export function SubTopBar({
   );
 }
 
+/**
+ * The home list is centred between the title and the mini player, with equal gaps measured on the ink:
+ * the Audimus script letters sit 8.3 above the bottom of their line (line-height 32.64, size 40), the
+ * first row's CJK ink starts 19.7 below its 54 row top, and the last row's ink ends 21.1 above its row
+ * bottom (Noto Serif SC 15 inks 0.7 above the line centre, measured on WebKit screenshots). The top
+ * therefore carries 8.3 + 19.7 − 21.1 = 6.9 more, added under the list (`HOME_INK_FIX`). `HOME_GAP` is
+ * the least the top gets on short screens (the "listening together" line floats in it).
+ */
 const HOME_GAP = 22;
+const HOME_INK_FIX = 6.9;
 
 export function HomeView({
   live,
@@ -233,7 +242,7 @@ export function HomeView({
   const hisListening = live?.hisListening ?? null;
 
   return (
-    <div className="ua-scroll" style={{ paddingBottom: `calc(${20 + 62 + HOME_GAP}px + env(safe-area-inset-bottom))` }}>
+    <div className="ua-scroll" style={{ display: "flex", flexDirection: "column", paddingBottom: `calc(${20 + 62}px + env(safe-area-inset-bottom))` }}>
       <div style={{ position: "relative", padding: "calc(8px + env(safe-area-inset-top)) 16px 0" }}>
         <HomeTopKeys onOpenSettings={onOpenSettings} onSearch={() => onNavigate({ kind: "search" })} />
         <div style={{ position: "relative", textAlign: "center", paddingTop: 6 }}>
@@ -258,7 +267,7 @@ export function HomeView({
         </div>
       </div>
 
-      <div style={{ padding: `${HOME_GAP}px 26px 0`, display: "flex", flexDirection: "column" }}>
+      <div style={{ flex: "1 0 auto", padding: `${HOME_GAP}px 26px ${HOME_GAP + HOME_INK_FIX}px`, display: "flex", flexDirection: "column", justifyContent: "center" }}>
         {rows.map((row) => (
           <button
             key={row.key}
