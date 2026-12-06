@@ -3,10 +3,11 @@
 一个网页播放器加一个 MCP 服务：你和 AI 共用同一个播放队列——你放歌时 AI 在听，AI 也能帮你点歌、寄歌、在歌词里留句话给你。
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="首页" width="23%" />
-  <img src="docs/screenshots/player.png" alt="播放页" width="23%" />
-  <img src="docs/screenshots/lyrics.png" alt="歌词留言" width="23%" />
-  <img src="docs/screenshots/share.png" alt="分享歌卡" width="23%" />
+  <img src="docs/screenshots/home.png" alt="首页" width="19%" />
+  <img src="docs/screenshots/player.png" alt="播放页（日间）" width="19%" />
+  <img src="docs/screenshots/night.png" alt="播放页（夜间）" width="19%" />
+  <img src="docs/screenshots/lyrics.png" alt="歌词留言" width="19%" />
+  <img src="docs/screenshots/share.png" alt="分享歌卡" width="19%" />
 </p>
 
 ---
