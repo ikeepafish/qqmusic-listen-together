@@ -7,7 +7,7 @@ import { getJson, postJson } from "../../lib/client/api.ts";
 import { nowMs } from "../../lib/time.ts";
 import { refreshHome, refreshLive, toast } from "./engine.ts";
 import { UA, UA_GLASS, UA_NUMS, UA_PILL, UA_SHEET_GROUND, UA_SHEET_TONE } from "./look.ts";
-import { NightKey, RIGHT_KEYS_NUDGE, TOP_KEYS_TOP } from "./top-keys.tsx";
+import { Ink, NightKey, RIGHT_KEYS_NUDGE, TOP_KEYS_TOP } from "./top-keys.tsx";
 
 type ListenModelKind = "gemini" | "openai";
 
@@ -366,7 +366,9 @@ export function SettingsView({
           className="ua-top-btn"
           style={{ justifyContent: "flex-start", paddingLeft: 10, color: UA.ink }}
         >
-          <BackGlyph level="second" />
+          <Ink k="back">
+            <BackGlyph level="second" />
+          </Ink>
         </button>
         <h1
           style={{
@@ -656,7 +658,7 @@ export function SettingsView({
             />
             <input
               type="text"
-              placeholder={lmKind === "gemini" ? "gemini-2.5-flash" : "gpt-4o-audio-preview"}
+              placeholder={lmKind === "gemini" ? "gemini-3.5-flash" : "gpt-audio-1.5"}
               value={lmModel}
               onChange={(e) => setLmModel(e.target.value)}
               style={SHEET_INPUT}

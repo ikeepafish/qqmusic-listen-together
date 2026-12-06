@@ -1,5 +1,6 @@
 import { memo } from "react";
 import type { Entry } from "../../lib/una-aure/types.ts";
+import { Mid } from "./mid-text.tsx";
 import { UA, UA_GLASS } from "./look.ts";
 import { usePos } from "./pos-store.ts";
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon } from "./una-icons.tsx";
@@ -108,7 +109,7 @@ export const MiniBar = memo(function MiniBar({
             WebkitBoxOrient: "vertical",
           }}
         >
-          {entry.song.title} - {entry.song.artist}
+          <Mid>{`${entry.song.title} - ${entry.song.artist}`}</Mid>
         </span>
       </button>
 

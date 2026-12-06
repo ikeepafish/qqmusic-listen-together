@@ -167,7 +167,7 @@ test("parseEarJson, earLineAt, earBasis, and fitEarTimeline format audio percept
       signal: "",
       segments: parsed.segments,
       summary: parsed.summary,
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash",
       error: "",
       updatedAt: 1,
     },

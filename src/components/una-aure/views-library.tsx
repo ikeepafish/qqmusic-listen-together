@@ -18,6 +18,7 @@ import type {
   StatsRange,
 } from "../../lib/una-aure/types.ts";
 import { UA, UA_GLASS, UA_PILL, UA_ROW_ICON, UA_ROW_KEY } from "./look.ts";
+import { Mid } from "./mid-text.tsx";
 import { searchWithin, type SearchPool } from "./search-within.ts";
 import { HomeTopKeys, LeftKeys, NightKey, TOP_KEYS_TOP, TopKeys } from "./top-keys.tsx";
 import {
@@ -39,6 +40,14 @@ import {
 } from "./una-icons.tsx";
 
 const PILL_FONT = "13px/1 var(--font-song)";
+const TEXT_RISE = 0.7;
+const STATS_WORD_DOWN: CSSProperties = { transform: "translateY(1.63px)" };
+
+const SingerChevron = () => (
+  <span style={{ flex: "none", display: "flex", transform: `translateY(-${TEXT_RISE}px)` }}>
+    <ChevronRightIcon size={14} color={UA.tag} />
+  </span>
+);
 
 function EmptyNote({ text }: { text: string }) {
   return (
@@ -306,14 +315,14 @@ export function HomeView({
                 <span>
                   <span style={{ color: UA.ink }}>一起听</span>
                   <span style={{ color: UA.tag, margin: "0 5px" }}>·</span>
-                  {playingTitle}
+                  <Mid>{playingTitle}</Mid>
                 </span>
               )}
               {hisListening && (
                 <span>
                   {names.aiName}在听
                   <span style={{ color: UA.tag, margin: "0 5px" }}>·</span>
-                  {hisListening.title}
+                  <Mid>{hisListening.title}</Mid>
                 </span>
               )}
             </div>
@@ -350,6 +359,7 @@ export function HomeView({
                   textAlign: "right",
                   fontFamily: "var(--font-song)",
                   fontSize: 12.5,
+                  transform: "translateY(0.7px)",
                   color: UA.soft,
                   overflow: "hidden",
                   display: "-webkit-box",
@@ -358,10 +368,10 @@ export function HomeView({
                   wordBreak: "break-all",
                 }}
               >
-                {row.right}
+                <Mid>{row.right}</Mid>
               </span>
             )}
-            <span style={{ flex: "none", marginLeft: -4, display: "flex" }}>
+            <span style={{ flex: "none", marginLeft: -4, display: "flex", transform: `translateY(-${TEXT_RISE}px)` }}>
               <ChevronRightIcon size={14} color={UA.tag} />
             </span>
           </button>
@@ -1488,8 +1498,8 @@ export function SearchView({
               <div style={{ width: 48, height: 48, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
                 <CoverImg src={singerS(sg.mid)} />
               </div>
-              <div style={{ flex: 1, minWidth: 0, fontSize: 15 }}>{sg.name}</div>
-              <ChevronRightIcon size={14} color={UA.tag} />
+              <div style={{ flex: 1, minWidth: 0, fontSize: 15 }}><Mid>{sg.name}</Mid></div>
+              <SingerChevron />
             </button>
           ))}
 
@@ -1614,12 +1624,12 @@ export function StatsView({
           <span style={{ fontFamily: '"Playfair Display", var(--font-latin), serif', fontSize: 44, lineHeight: 1, color: UA.ink }}>
             {data.hours}
           </span>
-          <span style={{ fontFamily: "var(--font-latin)", fontSize: 14, color: UA.soft, marginLeft: 5 }}>hours</span>
-          <span style={{ margin: "0 16px", color: UA.tag }}>·</span>
+          <span style={{ fontFamily: "var(--font-latin)", fontSize: 14, color: UA.soft, marginLeft: 5, ...STATS_WORD_DOWN }}>hours</span>
+          <span style={{ margin: "0 16px", color: UA.tag, transform: "translateY(2.25px)" }}>·</span>
           <span style={{ fontFamily: '"Playfair Display", var(--font-latin), serif', fontSize: 44, lineHeight: 1, color: UA.ink }}>
             {data.songs}
           </span>
-          <span style={{ fontFamily: "var(--font-latin)", fontSize: 14, color: UA.soft, marginLeft: 5 }}>songs</span>
+          <span style={{ fontFamily: "var(--font-latin)", fontSize: 14, color: UA.soft, marginLeft: 5, ...STATS_WORD_DOWN }}>songs</span>
         </div>
 
         <div style={{ marginTop: 30, display: "flex", justifyContent: "space-between", gap: 8 }}>
@@ -1757,7 +1767,7 @@ export function StatsView({
                     font: "inherit",
                   }}
                 >
-                  <div style={{ width: 16, flex: "none", fontFamily: '"Playfair Display", var(--font-latin), serif', fontSize: 14, color: UA.soft }}>
+                  <div style={{ width: 16, flex: "none", fontFamily: '"Playfair Display", var(--font-latin), serif', fontSize: 14, color: UA.soft, transform: "translateY(-1.05px)" }}>
                     {idx + 4}
                   </div>
                   <div style={{ width: 40, height: 40, flex: "none", background: UA.coverPh, overflow: "hidden" }}>
@@ -1781,7 +1791,7 @@ export function StatsView({
                   </div>
                 </button>
                 {item.song && <RowKeys song={item.song} onNextUp={onNextUp} onMore={onMore} />}
-                <span style={{ fontFamily: '"Playfair Display", var(--font-latin), serif', fontSize: 12.5, color: UA.soft }}>
+                <span style={{ fontFamily: '"Playfair Display", var(--font-latin), serif', fontSize: 12.5, color: UA.soft, transform: "translateY(-1.65px)" }}>
                   {item.count}
                 </span>
               </div>

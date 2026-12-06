@@ -1,6 +1,6 @@
 # Audimus · 和 AI 一起听 QQ 音乐
 
-一个网页播放器加一个 MCP 服务，你放歌，AI 也在听。
+一个网页播放器加一个 MCP 服务：你和 AI 共用同一个播放队列——你放歌时 AI 在听，AI 也能帮你点歌、寄歌、在歌词里留句话给你。
 
 <p align="center">
   <img src="docs/screenshots/home.png" alt="首页" width="23%" />
@@ -96,7 +96,7 @@ docker compose up -d --build
 
 ### 4. 可选：听歌模型与 `ffmpeg`
 
-- **听歌模型（选填）**：在「设置 → 听歌模型」里可以填入 **Gemini**（如 `gemini-2.5-flash`）或任意 **OpenAI 兼容接口**（支持音频输入的多模态模型，如 `gpt-4o-audio-preview`）的接口地址、模型名和 API Key。API Key 加密落库，不会回传给前端页面。不填也能正常使用全部播放、歌词、留言、分享和本地信号特征。
+- **听歌模型（选填）**：在「设置 → 听歌模型」里可以填入 **Gemini**（如 `gemini-3.5-flash`）或任意 **OpenAI 兼容接口**（支持音频输入的多模态模型，如 `gpt-audio-1.5`）的接口地址、模型名和 API Key。API Key 加密落库，不会回传给前端页面。不填也能正常使用全部播放、歌词、留言、分享和本地信号特征。
 - **`ffmpeg`（选填）**：容器镜像默认不打包任何 `ffmpeg` 二进制。若希望启用 BPM、调式、能量曲线等信号分析，可在构建镜像时传 `--build-arg INSTALL_FFMPEG=1`（安装 Debian 官方软件源中的 `ffmpeg`），或在宿主机裸跑时自行安装系统 `ffmpeg`。`ffmpeg` 本身遵循 LGPL / GPL 协议，作为系统外部命令按需调用，与本项目的 MIT 协议相互独立。
 
 ---

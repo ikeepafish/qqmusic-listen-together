@@ -10,6 +10,7 @@ import { formatTicketStamp, nowMs, zonedParts, zonedToMs } from "../../lib/time.
 import type { DisplayNames, Entry, Line, NoteEntry, ShareTicket, Song } from "../../lib/una-aure/types.ts";
 import { ClampText } from "./clamp-text.tsx";
 import { patchHome, toast } from "./engine.ts";
+import { Mid } from "./mid-text.tsx";
 import {
   UA,
   UA_DIM,
@@ -137,6 +138,7 @@ export function QueueSheet({
           font: `13px/1 ${FONT}`,
           color: UA.soft,
           cursor: "pointer",
+          transform: "translateY(2px)",
         }}
       >
         清空
@@ -534,7 +536,7 @@ export function NotesSheet({
 }) {
   const rows = [...notes].sort((a, b) => a.stamp - b.stamp || a.createdAt - b.createdAt);
   const count = (
-    <span style={{ width: 40, textAlign: "right", font: "13px/1 var(--font-latin)", color: UA.soft, ...UA_NUMS }}>
+    <span style={{ width: 40, textAlign: "right", font: "13px/1 var(--font-latin)", color: UA.soft, ...UA_NUMS, transform: "translateY(1.4px)" }}>
       {notes.length}
     </span>
   );

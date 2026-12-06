@@ -1,7 +1,7 @@
 {
   "name": "qqmusic-listen-together",
   "version": "0.1.0",
-  "description": "Audimus · 和 AI 一起听 QQ 音乐：一个网页播放器加一个 MCP 服务，你放歌，AI 也在听。",
+  "description": "Audimus · 和 AI 一起听 QQ 音乐：一个网页播放器加一个 MCP 服务，你和 AI 双向点歌、一起听、互寄歌曲与歌词留言。",
   "license": "MIT",
   "type": "module",
   "engines": {

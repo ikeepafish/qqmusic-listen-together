@@ -16,8 +16,9 @@ import type {
 import { ClampText } from "./clamp-text.tsx";
 import { UA, UA_DROP, UA_GLASS, UA_HEART, UA_KNOB, UA_NOTE_INK, UA_NUMS as NUMS } from "./look.ts";
 import { lyricLines } from "./lyric-lines.ts";
+import { Mid } from "./mid-text.tsx";
 import { useAudioDur, usePos } from "./pos-store.ts";
-import { KEY_ICON_LIFT, KEY_INK_RIGHT, Lift, RowKeys } from "./top-keys.tsx";
+import { Ink, KEY_INK_RIGHT, rightSecondKey, RowKeys, SECOND_ICON } from "./top-keys.tsx";
 import {
   CheckIcon,
   CloseXIcon,
@@ -239,7 +240,7 @@ export function PlayerView({
                   wordBreak: "break-all",
                 }}
               >
-                {entry.song.title}
+                <Mid>{entry.song.title}</Mid>
               </span>
               <button
                 type="button"
@@ -278,7 +279,7 @@ export function PlayerView({
                 cursor: onOpenArtist && entry.song.singerMid ? "pointer" : "default",
               }}
             >
-              {entry.song.artist}
+              <Mid>{entry.song.artist}</Mid>
             </button>
           </div>
 
@@ -354,7 +355,7 @@ export function PlayerView({
               </div>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, color: fgSoft }}>
-              <span style={{ flex: "none" }}>{fmtTime(pos)}</span>
+              <span style={{ flex: "none" }}><Mid>{fmtTime(pos)}</Mid></span>
               {earText ? (
                 <span
                   style={{
@@ -367,7 +368,7 @@ export function PlayerView({
                     overflow: "hidden",
                   }}
                 >
-                  <span style={{ flex: "none", display: "flex" }}>
+                  <span style={{ flex: "none", display: "flex", transform: "translateY(0.4px)" }}>
                     <HeadphonesIcon size={13} color={fgIcon} />
                   </span>
                   <span
@@ -380,13 +381,13 @@ export function PlayerView({
                       wordBreak: "break-all",
                     }}
                   >
-                    {names.aiName}听到：{earText}
+                    <Mid>{`${names.aiName}听到：${earText}`}</Mid>
                   </span>
                 </span>
               ) : (
                 <span />
               )}
-              <span style={{ flex: "none" }}>{known ? `−${fmtTime(rem)}` : "--:--"}</span>
+              <span style={{ flex: "none" }}><Mid>{known ? `−${fmtTime(rem)}` : "--:--"}</Mid></span>
             </div>
           </div>
 
@@ -793,16 +794,22 @@ export function LyricsView({
           onBack={onBack}
           {...(onHome ? { onHome } : {})}
           right={
-            <button type="button" aria-label="过往留言" onClick={onOpenNotes} className="ua-top-btn" style={{ position: "relative" }}>
-              <Lift>
-                <NoteBubblesIcon size={20} color={ink} />
-              </Lift>
+            <button
+              type="button"
+              aria-label="过往留言"
+              onClick={onOpenNotes}
+              className="ua-top-btn"
+              style={{ position: "relative", ...rightSecondKey(SECOND_ICON.size, SECOND_ICON.notes) }}
+            >
+              <Ink k="notes">
+                <NoteBubblesIcon size={SECOND_ICON.size} color={ink} />
+              </Ink>
               {notes.length > 0 && (
                 <span
                   style={{
                     position: "absolute",
                     right: 5,
-                    top: 7 - KEY_ICON_LIFT,
+                    top: 7,
                     ...NUMS,
                     fontFamily: "var(--font-latin)",
                     fontSize: 10,
@@ -833,8 +840,8 @@ export function LyricsView({
             )}
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.3 }}>{entry.song.title}</div>
-            <div style={{ fontSize: 14, color: ink }}>{entry.song.artist}</div>
+            <div style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.3 }}><Mid>{entry.song.title}</Mid></div>
+            <div style={{ fontSize: 14, color: ink }}><Mid>{entry.song.artist}</Mid></div>
           </div>
         </div>
 
@@ -896,7 +903,7 @@ export function LyricsView({
                     }}
                   >
                     <div style={{ fontSize: box.size, lineHeight: `${box.lh}px`, fontWeight: isCurrent ? 600 : 400 }}>
-                      {line.text}
+                      <Mid>{line.text}</Mid>
                     </div>
                     {line.trans && (
                       <div
@@ -907,7 +914,7 @@ export function LyricsView({
                           fontWeight: isCurrent ? 600 : 400,
                         }}
                       >
-                        {line.trans}
+                        <Mid>{line.trans}</Mid>
                       </div>
                     )}
                   </button>
@@ -1077,8 +1084,8 @@ export function LyricsView({
                 color: ink,
               }}
             >
-              <span>{fmtTime(pos)}</span>
-              <span>{known ? fmtTime(known) : "--:--"}</span>
+              <span><Mid>{fmtTime(pos)}</Mid></span>
+              <span><Mid>{known ? fmtTime(known) : "--:--"}</Mid></span>
             </div>
           </div>
 

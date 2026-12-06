@@ -18,7 +18,7 @@ export const TICKET = {
 
 export const UA_DIM = "rgba(20,16,22,.38)";
 
-export const UA_SHEET_TONE = { main: "var(--ua-ink)", soft: "var(--ua-soft)" } as const;
+export const UA_SHEET_TONE = { main: "var(--ua-ink)", soft: "var(--ua-soft)", keyY: 1 } as const;
 
 const SHEET_GLASS = {
   day: {

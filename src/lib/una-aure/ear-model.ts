@@ -33,7 +33,7 @@ const DEFAULT_CONFIG: ListenModelConfig = {
   enabled: false,
   kind: "gemini",
   baseUrl: "https://generativelanguage.googleapis.com/v1beta",
-  model: "gemini-2.5-flash",
+  model: "gemini-3.5-flash",
 };
 
 export function getListenModelConfig(db: DatabaseSync): ListenModelSummary {

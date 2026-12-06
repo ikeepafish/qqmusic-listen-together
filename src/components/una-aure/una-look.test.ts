@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { coverSwatches, paletteFromPixels } from "./cover-color.ts";
 import { lyricLines } from "./lyric-lines.ts";
+import { MID_LIFT, midRuns } from "./mid-runs.ts";
 import { searchWithin } from "./search-within.ts";
 
 const fill = (n: number, rgb: [number, number, number]) => Array.from({ length: n }, () => [...rgb, 255]).flat();
@@ -75,4 +76,20 @@ test("searchWithin filters current page items case-insensitively and deduplicate
   assert.equal(searchWithin(pool, "夜里").lists.length, 1);
   assert.equal(searchWithin(pool, "不存在").songs.length, 0);
   assert.equal(searchWithin({}, "x").albums.length, 0);
+});
+
+test("midRuns lifts Latin and digit runs to align with CJK midline", () => {
+  assert.deepEqual(midRuns("Paper Rings · 周杰伦"), [
+    { text: "Paper Rings", lift: MID_LIFT.lower },
+    { text: " · 周杰伦", lift: 0 },
+  ]);
+  assert.deepEqual(midRuns("31h"), [{ text: "31h", lift: MID_LIFT.upper }]);
+  assert.deepEqual(midRuns("12.05 21:30 · 睡前听这首"), [
+    { text: "12.05 21:30", lift: MID_LIFT.upper },
+    { text: " · 睡前听这首", lift: 0 },
+  ]);
+  assert.deepEqual(midRuns("−3:34"), [
+    { text: "−", lift: 0 },
+    { text: "3:34", lift: MID_LIFT.upper },
+  ]);
 });

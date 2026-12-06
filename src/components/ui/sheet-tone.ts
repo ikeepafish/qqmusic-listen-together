@@ -1,6 +1,6 @@
 import { TONE } from "./palette.ts";
 
-export type SheetTone = { main: string; soft: string };
+export type SheetTone = { main: string; soft: string; keyY?: number };
 
 export function cardTone(tone?: SheetTone): { title: string; icon: string; handle: string } {
   return tone

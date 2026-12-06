@@ -499,7 +499,7 @@ function CardPage({
             label={back ? "返回" : "关掉"}
             kind={back ? "back" : "close"}
             onPress={back ?? host.onClose}
-            {...(head.tone ? { color: cardTone(head.tone).icon } : {})}
+            {...(head.tone ? { color: cardTone(head.tone).icon, y: head.tone.keyY } : {})}
           />
           <div
             style={{
@@ -521,7 +521,7 @@ function CardPage({
                 kind="check"
                 onPress={head.onConfirm}
                 disabled={head.confirmDisabled}
-                {...(head.tone ? { color: cardTone(head.tone).icon } : {})}
+                {...(head.tone ? { color: cardTone(head.tone).icon, y: head.tone.keyY } : {})}
               />
             ) : (
               <span aria-hidden />
@@ -558,12 +558,14 @@ function CardKey({
   onPress,
   disabled = false,
   color = SHEET_ACCENT,
+  y,
 }: {
   label: string;
   kind: "close" | "back" | "check";
   onPress: () => void;
   disabled?: boolean;
   color?: string;
+  y?: number | undefined;
 }) {
   return (
     <button
@@ -586,6 +588,7 @@ function CardKey({
         cursor: disabled ? "default" : "pointer",
         opacity: disabled ? 0.45 : 1,
         WebkitTapHighlightColor: "transparent",
+        ...(y ? { position: "relative", top: y } : {}),
         background: "var(--ua-glass, rgba(255,255,255,.55))",
         boxShadow: "var(--ua-glass-shadow, inset 0 0 0 .5px rgba(255,255,255,.8))",
         color,
