@@ -166,16 +166,16 @@ export function SubTopBar({
 
 /**
  * The home list is centred between the title and the mini player, with equal gaps measured on the ink:
- * the Audimus script letters sit 8.3 above the bottom of their line (line-height 32.64, size 40), the
- * first row's CJK ink starts 19.7 below its 54 row top, and the last row's ink ends 21.1 above its row
- * bottom (Noto Serif SC 15 inks 0.7 above the line centre, measured on WebKit screenshots). The top
- * therefore carries 8.3 + 19.7 − 21.1 = 6.9 more, added under the list (`HOME_INK_FIX`). `HOME_GAP` is
+ * the Audimus script letters sit 8.3 above the bottom of their line (line-height 32.64, size 40; the
+ * letters' own bottom edge, not the tail of the A), the first row's CJK ink starts 18.5 below its 54 row
+ * top, and the last row's ink ends 21.5 above its row bottom (measured on 390 x 844 screenshots). The
+ * top therefore carries 8.3 + 18.5 − 21.5 = 5.3 more, added under the list (`HOME_INK_FIX`). `HOME_GAP` is
  * the least the top gets when space runs out: a 390 × 844 phone (safe areas 47 / 34) leaves 40.4, so
- * 16.7 each side (44.7 on the ink) just fits; with 22 it overflows and nothing gets centred. The
+ * 17.6 on top and 22.9 below (about 44 on the ink each side) just fits; with 22 it overflows and nothing gets centred. The
  * "listening together" line floats in this gap and stays clear of the first row's text (19.7 down).
  */
 const HOME_GAP = 8;
-const HOME_INK_FIX = 6.9;
+const HOME_INK_FIX = 5.3;
 
 export function HomeView({
   live,
