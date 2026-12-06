@@ -28,11 +28,12 @@ import {
 
 /**
  * Extra space above the play row so it sits midway between the thin progress line and the ink of the
- * bottom icons: 26 still hangs under the line (8 + the 18 time row), the icons' ink starts 31 into the
- * bottom bar (16 on top + a 24 glyph inked from 3 in its 48 cell). The row is centred in the rest, so
- * the top gets 31 − 26 = 5 more. At least 12 on each side.
+ * bottom icons: 26 still hangs under the line (8 + the 18 time row), and the highest ink in the bottom
+ * bar starts 29.25 into it (16 on top + a 24 glyph in its 48 cell; the order / repeat-one arrow tip is
+ * inked from 1.25). The row is centred in the rest, so the top gets 29.25 − 26 = 3.25 more.
+ * At least 12 on each side.
  */
-const CONTROLS_GAP_FIX = 5;
+const CONTROLS_GAP_FIX = 3.25;
 
 const ROUND = (size: number) =>
   ({
