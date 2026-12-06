@@ -1,6 +1,6 @@
 # Audimus · 和 AI 一起听 QQ 音乐
 
-一个网页播放器加一个 MCP 服务：你和 AI 共用同一个播放队列——你放歌时 AI 在听，AI 也能帮你点歌、寄歌、在歌词里留句话给你。
+一个网页播放器加一个 MCP 服务：你和 AI 共用同一个播放队列。你放歌时 AI 在听，AI 也能给你点歌、分享歌，在歌词里给你留一句话。
 
 <p align="center">
   <img src="docs/screenshots/home.png" alt="首页" width="19%" />
