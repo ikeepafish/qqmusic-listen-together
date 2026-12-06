@@ -110,9 +110,27 @@ const SHEET_INPUT: CSSProperties = {
  * centred in the grid. They sit on the ink centre of the 15px row text, not on its line box:
  * the Noto Serif SC ink sits 0.7px above the line box centre (measured on WebKit screenshots; with a
  * fixed line-height this offset does not depend on the line-height).
- * `nudge` moves an icon by its main body instead of its outer box (a speech bubble by its body).
+ * `nudge` takes the row's `ROW_INK` (below).
  */
 const ROW_TEXT_MID = -0.7;
+
+/**
+ * Each label's CJK ink sits a little differently (which strokes reach highest and lowest), so one offset cannot put
+ * every row within 0.5: measured per row on WebKit 390 × 844 screenshots (iPhone Safari is the reference),
+ * `icon` moves the icon's main body (a speech bubble by its body) onto the label's ink centre, `chevron` the ›.
+ * Two-line rows match the first line.
+ */
+const ROW_INK = {
+  login: { icon: -0.45, chevron: -1.2 },
+  address: { icon: 0 },
+  bearer: { icon: -0.45 },
+  rotate: { icon: -0.15, chevron: -0.15 },
+  model: { icon: -0.15, chevron: -0.15 },
+  userName: { icon: -0.2, chevron: -0.2 },
+  aiName: { icon: 1.05, chevron: -0.2 },
+  password: { icon: -1.15, chevron: -1.15 },
+  logout: { icon: -1.15 },
+} as const;
 
 function RowIcon({
   children,
@@ -147,10 +165,10 @@ function RowIcon({
  */
 const TWO_LINE_ICON_TOP = (22 - 18) / 2;
 
-function RowChevron() {
+function RowChevron({ nudge = 0 }: { nudge?: number }) {
   return (
     <svg
-      style={{ flex: "none", transform: `translateY(${ROW_TEXT_MID}px)` }}
+      style={{ flex: "none", transform: `translateY(${ROW_TEXT_MID + nudge}px)` }}
       width={14}
       height={14}
       viewBox="0 0 24 24"
@@ -416,14 +434,14 @@ export function SettingsView({
         {/* Section 1: QQ Music */}
         <p style={{ ...GROUP_LABEL, marginTop: 0 }}>QQ 音乐</p>
         <label style={ROW_BTN}>
-          <RowIcon nudge={0.75}>
+          <RowIcon nudge={ROW_INK.login.icon}>
             <circle cx="7" cy="17" r="3" />
             <path d="M10 17V4l10-2v13" />
             <circle cx="17" cy="15" r="3" />
           </RowIcon>
           <span style={{ flex: 1, fontSize: 15 }}>登录态</span>
           {qqStatusText && <span style={{ fontSize: 12.5, color: UA.soft }}><Mid>{qqStatusText}</Mid></span>}
-          <RowChevron />
+          <RowChevron nudge={ROW_INK.login.chevron} />
           <input
             type="file"
             accept=".json,.txt"
@@ -439,7 +457,7 @@ export function SettingsView({
         {/* Section 2: Connect AI */}
         <p style={GROUP_LABEL}>连接 AI</p>
         <div style={{ padding: "12px 0", display: "flex", alignItems: "flex-start", gap: 16 }}>
-          <RowIcon top={TWO_LINE_ICON_TOP}>
+          <RowIcon top={TWO_LINE_ICON_TOP} nudge={ROW_INK.address.icon}>
             <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
             <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
           </RowIcon>
@@ -466,7 +484,7 @@ export function SettingsView({
         </div>
 
         <div style={{ padding: "12px 0", display: "flex", alignItems: "flex-start", gap: 16 }}>
-          <RowIcon top={TWO_LINE_ICON_TOP} nudge={0.75}>
+          <RowIcon top={TWO_LINE_ICON_TOP} nudge={ROW_INK.bearer.icon}>
             <circle cx="8" cy="15" r="4" />
             <path d="M11 12l9-9M17 6l3 3M15 8l2 2" />
           </RowIcon>
@@ -493,12 +511,12 @@ export function SettingsView({
         </div>
 
         <button type="button" style={ROW_BTN} onClick={() => setSheet({ kind: "rotate" })}>
-          <RowIcon>
+          <RowIcon nudge={ROW_INK.rotate.icon}>
             <path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3" />
             <path d="M4 4v4h4M20 20v-4h-4" />
           </RowIcon>
           <span style={{ flex: 1, fontSize: 15 }}>换一把新钥匙</span>
-          <RowChevron />
+          <RowChevron nudge={ROW_INK.rotate.chevron} />
         </button>
         <p style={WENKAI_NOTE}>换了以后旧的马上失效，记得回各家前端改成新的</p>
 
@@ -512,14 +530,14 @@ export function SettingsView({
             setSheet({ kind: "model" });
           }}
         >
-          <RowIcon>
+          <RowIcon nudge={ROW_INK.model.icon}>
             <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
             <rect x="4" y="14" width="4" height="6" rx="1.5" />
             <rect x="16" y="14" width="4" height="6" rx="1.5" />
           </RowIcon>
           <span style={{ flex: 1, fontSize: 15 }}>听歌模型</span>
           {modelStatusText && <span style={{ fontSize: 12.5, color: UA.soft }}><Mid>{modelStatusText}</Mid></span>}
-          <RowChevron />
+          <RowChevron nudge={ROW_INK.model.chevron} />
         </button>
         <p style={WENKAI_NOTE}>选填。不配也能用，只是 AI 听不出感受</p>
 
@@ -533,13 +551,13 @@ export function SettingsView({
             setSheet({ kind: "name", who: "user" });
           }}
         >
-          <RowIcon>
+          <RowIcon nudge={ROW_INK.userName.icon}>
             <circle cx="12" cy="8" r="4" />
             <path d="M5 20a7 7 0 0 1 14 0" />
           </RowIcon>
           <span style={{ flex: 1, fontSize: 15 }}>你的名字</span>
           <span style={{ fontSize: 12.5, color: UA.soft }}><Mid>{data?.userName ?? "我"}</Mid></span>
-          <RowChevron />
+          <RowChevron nudge={ROW_INK.userName.chevron} />
         </button>
 
         <button
@@ -550,12 +568,12 @@ export function SettingsView({
             setSheet({ kind: "name", who: "ai" });
           }}
         >
-          <RowIcon nudge={1.5}>
+          <RowIcon nudge={ROW_INK.aiName.icon}>
             <path d="M5 5h14v10H9l-4 4z" />
           </RowIcon>
           <span style={{ flex: 1, fontSize: 15 }}><Mid>AI 的名字</Mid></span>
           <span style={{ fontSize: 12.5, color: UA.soft }}><Mid>{data?.aiName ?? "AI"}</Mid></span>
-          <RowChevron />
+          <RowChevron nudge={ROW_INK.aiName.chevron} />
         </button>
 
         {/* Section 5: Password */}
@@ -571,16 +589,16 @@ export function SettingsView({
             setSheet({ kind: "password" });
           }}
         >
-          <RowIcon>
+          <RowIcon nudge={ROW_INK.password.icon}>
             <rect x="5" y="11" width="14" height="9" rx="2" />
             <path d="M8 11V8a4 4 0 0 1 8 0v3" />
           </RowIcon>
           <span style={{ flex: 1, fontSize: 15 }}>修改密码</span>
-          <RowChevron />
+          <RowChevron nudge={ROW_INK.password.chevron} />
         </button>
 
         <button type="button" style={ROW_BTN} onClick={() => void handleLogout()}>
-          <RowIcon>
+          <RowIcon nudge={ROW_INK.logout.icon}>
             <path d="M13 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
             <path d="M9 16l-4-4 4-4M5 12h10" />
           </RowIcon>
