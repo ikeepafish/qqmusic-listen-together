@@ -355,7 +355,8 @@ export function PlayerView({
                   overflow: "hidden",
                 }}
               >
-                <span style={{ flex: "none", display: "flex", transform: "translateY(0.4px)" }}>
+                {/* Up 1.8: the headphones' ink centre sits on the text's midline (measured on an iPhone screenshot). */}
+                <span style={{ flex: "none", display: "flex", transform: "translateY(-1.8px)" }}>
                   <HeadphonesIcon size={13} color={fgIcon} />
                 </span>
                 <span style={{ minWidth: 0, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", wordBreak: "break-all" }}><Mid>{`${names.aiName}听到：${earText}`}</Mid></span>

@@ -17,7 +17,9 @@ export const KEY_INK_RIGHT = 27;
 const SECOND_KEY_IN = 8;
 
 const INK_OFF = {
-  back: [0, -2.75],
+  // ← is text: iPhone Safari draws it ~1px higher than desktop WebKit, so it goes 1px lower than measured there
+  // to sit on the home icon's centre and the moon's crescent (measured on an iPhone screenshot).
+  back: [0, -3.75],
   home: [0, 0.4],
   settings: [0, 0],
   search: [0.44, -0.79],
